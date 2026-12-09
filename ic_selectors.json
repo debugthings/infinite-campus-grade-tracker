@@ -1,0 +1,58 @@
+{
+  "login_url_hints": ["login", "signin", "SSO", "saml", "auth", "parents.jsp"],
+  "logged_in_url_hints": ["portal", "parent", "home", "nav-wrapper", "apps/portal"],
+  "login_page_text_hints": ["Sign In", "Username", "Password", "Log In", "Parent Username", "Single Sign-On"],
+  "portal_ready_text_hints": ["Grades", "Schedule", "Assignments", "Messages", "Calendar", "Home"],
+  "workspace_frame_selectors": ["#main-workspace", "iframe[data-cy='workspace-frame']", "iframe.iframeWorkspace"],
+  "student_selector_toggle": "[data-cy='student-selector-dropdown-value']",
+  "student_option_selectors": [
+    "#student-dropdown-container button",
+    "#student-dropdown-container [role='option']",
+    "[data-cy*='student-selector'] button",
+    ".student-selector__list button",
+    ".student-selector__list [role='option']"
+  ],
+  "grades_nav_labels": ["Grades"],
+  "assignments_nav_labels": ["Assignments"],
+  "schedule_nav_labels": ["Schedule"],
+  "sidebar_noise_labels": [
+    "Home",
+    "Calendar",
+    "Assignments",
+    "Grades",
+    "Grade Book Updates",
+    "Attendance",
+    "Schedule",
+    "Fees",
+    "Documents",
+    "Message Center",
+    "More",
+    "Settings",
+    "All Terms",
+    "Q1",
+    "Q2",
+    "Q3",
+    "Q4"
+  ],
+  "course_card_selectors": [
+    "[class*='course']",
+    "[class*='Course']",
+    "[class*='section']",
+    "[class*='Section']",
+    "[class*='grade-card']",
+    "[class*='GradeCard']",
+    "button:has-text('In-progress')",
+    "a:has-text('In-progress')",
+    "[role='button']:has-text('Quarter')"
+  ],
+  "assignment_row_selectors": [
+    "table tbody tr",
+    "[class*='assignment']",
+    "[class*='Assignment']",
+    "[class*='score']",
+    "[role='row']",
+    "li"
+  ],
+  "api_url_hints": ["grade", "assignment", "transcript", "roster", "portal", "cours"],
+  "notes": "Infinite Campus parent content is inside iframe#main-workspace. Always scrape that frame, not the outer shell."
+}

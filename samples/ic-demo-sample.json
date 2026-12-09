@@ -1,0 +1,23 @@
+{
+  "capturedAt": "2026-12-08T14:55:00-07:00",
+  "sourceUrl": "https://example.invalid/campus/portal/parents/INDEX.jsp",
+  "student": "Student Name",
+  "courses": [
+    {
+      "subject": "Math",
+      "teacher": "Sample Teacher",
+      "assignments": [
+        {
+          "title": "Day 2 Participation",
+          "description": "Imported sample with no IC due date",
+          "grade": "",
+          "status": "assigned",
+          "missing": false,
+          "dueDate": null,
+          "updatedAt": "2026-12-08T14:55:00-07:00",
+          "notes": "Used to verify Schoology due date fallback"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "student_name": "",
+  "students": [],
+  "infinite_campus_url": "https://YOUR-DISTRICT.infinitecampus.org/campus/portal/parents/INDEX.jsp",
+  "schoology_webcal_url": "",
+  "timezone": "America/Denver",
+  "lookahead_days": 21,
+  "http_host": "127.0.0.1",
+  "http_port": 5055,
+  "playwright_headless": false,
+  "login_timeout_seconds": 300,
+  "ui": {
+    "hidePatterns": false,
+    "showInformationalByDefault": false
+  }
+}

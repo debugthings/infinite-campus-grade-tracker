@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="gradebook">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Help · Grade Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Sora', 'ui-sans-serif', 'system-ui'],
+            body: ['"Source Sans 3"', 'ui-sans-serif', 'system-ui'],
+          },
+          colors: {
+            ink: '#1c2a2a',
+            pine: '#0f6b5c',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root,
+    [data-theme="gradebook"] {
+      --rounded-box: 1rem;
+      --rounded-btn: 0.75rem;
+      --p: 174 72% 24%;
+      --pf: 174 72% 18%;
+      --pc: 0 0% 100%;
+      --s: 28 68% 46%;
+      --sf: 28 68% 38%;
+      --sc: 0 0% 100%;
+      --a: 199 70% 42%;
+      --af: 199 70% 34%;
+      --ac: 0 0% 100%;
+      --n: 180 8% 18%;
+      --nf: 180 8% 12%;
+      --nc: 150 20% 96%;
+      --b1: 150 25% 98%;
+      --b2: 150 18% 94%;
+      --b3: 150 12% 88%;
+      --bc: 180 12% 16%;
+      --in: 199 70% 42%;
+      --su: 152 55% 36%;
+      --wa: 38 92% 42%;
+      --er: 4 72% 48%;
+    }
+
+    body {
+      font-family: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+      color: #1c2a2a;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(26, 143, 122, 0.14), transparent 55%),
+        radial-gradient(900px 420px at 90% 0%, rgba(196, 92, 38, 0.08), transparent 50%),
+        linear-gradient(180deg, #f4f8f6 0%, #eef2f0 40%, #e8eeeb 100%);
+      min-height: 100vh;
+    }
+
+    .font-display { font-family: Sora, ui-sans-serif, system-ui, sans-serif; }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(28, 42, 42, 0.08);
+      box-shadow: 0 10px 30px rgba(28, 42, 42, 0.04);
+      backdrop-filter: blur(8px);
+    }
+
+    .badge.source-ic,
+    .badge.tone-ic { background: #dbeafe; color: #1d4ed8; }
+    .badge.source-calendar,
+    .badge.tone-calendar { background: #fce7f3; color: #9d174d; }
+    .badge.source-merged,
+    .badge.tone-merged { background: #e0e7ff; color: #3730a3; }
+    .badge.tone-good { background: #d1fae5; color: #047857; }
+    .badge.tone-info { background: #dbeafe; color: #1d4ed8; }
+    .badge.tone-warn { background: #fef3c7; color: #b45309; }
+    .badge.tone-danger { background: #fee2e2; color: #b91c1c; }
+    .badge.tone-accent { background: #ffedd5; color: #c2410c; }
+    .badge.tone-neutral { background: #f3f4f6; color: #4b5563; }
+    .badge.change-new { background: #dcfce7; color: #166534; }
+    .badge.change-updated { background: #ffedd5; color: #c2410c; }
+    .badge.completion-assigned { background: #ffedd5; color: #b45309; }
+    .badge.completion-graded { background: #d1fae5; color: #047857; }
+    .badge.completion-missing { background: #fee2e2; color: #b91c1c; }
+    .badge.no-grade { background: #f3f4f6; color: #6b7280; }
+    .badge.grade-band-good { background: #d1fae5; color: #047857; }
+    .badge.grade-band-warn { background: #fef3c7; color: #b45309; }
+    .badge.grade-band-bad { background: #fee2e2; color: #b91c1c; }
+    .badge.grade-band-unknown { background: #e5e7eb; color: #374151; }
+    .badge .grade-letter { min-width: 1.1em; font-weight: 800; }
+
+    .legend-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      border-radius: 999px;
+      padding: 0.15rem 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .subject-card {
+      border: 1px solid rgba(28, 42, 42, 0.08);
+      border-radius: 1rem;
+      padding: 1rem;
+      background: #fff;
+      text-align: left;
+    }
+    .subject-card.band-good { background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 70%); }
+    .subject-card.band-warn { background: linear-gradient(180deg, #fffbeb 0%, #ffffff 70%); }
+    .subject-card.band-bad { background: linear-gradient(180deg, #fef2f2 0%, #ffffff 70%); }
+    .grade-display { font-family: Sora, ui-sans-serif, system-ui, sans-serif; font-size: 1.75rem; font-weight: 700; }
+    .grade-display.band-good { color: #047857; }
+    .grade-display.band-warn { color: #b45309; }
+    .grade-display.band-bad { color: #b91c1c; }
+  </style>
+</head>
+<body class="font-body">
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 pb-16">
+    <header class="pt-7 pb-4">
+      <p class="text-sm uppercase tracking-[0.18em] text-pine/70 font-semibold mb-2">Parent gradebook</p>
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 class="font-display text-3xl sm:text-4xl font-semibold text-ink tracking-tight">Help</h1>
+          <p class="mt-2 text-sm text-[#5b6b6a] max-w-xl">
+            How the tracker works, what the badges mean, and how to read the patterns charts.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <a class="btn btn-neutral" href="/">Dashboard</a>
+          <a class="btn btn-ghost" href="/settings">Settings</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="grid gap-4">
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">What this app does</h2>
+        <ul class="list-disc pl-5 space-y-2 text-sm text-[#445554]">
+          <li><strong class="text-ink">Capture Infinite Campus</strong> reuses a saved portal session when possible; otherwise it signs in with a local browser profile, then pulls each child’s assignments and class grades.</li>
+          <li><strong class="text-ink">Settings</strong> stores Schoology webcal/ICS links, informational titles, and title-alias rules (separate from the dashboard).</li>
+          <li><strong class="text-ink">Refresh Calendar + Merge</strong> updates Schoology events and matches them to Infinite Campus work.</li>
+        </ul>
+        <p class="text-xs text-[#667574] mt-4">
+          Capture shows a live progress bar. A Chromium window opens only when the saved session is missing or expired.
+          Passwords are never stored in the project.
+        </p>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">How Infinite Campus capture works</h2>
+        <p class="text-sm text-[#445554] mb-3">
+          The tracker stores the Infinite Campus session id after a successful login and tries that first
+          (no browser). When it works, a few API calls with those cookies pull the data
+          (not hundreds of per-assignment requests):
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-sm text-[#445554]">
+          <li>List the children on the parent account</li>
+          <li>Download each child’s full assignment list in one call</li>
+          <li>Download each child’s class grades / teachers in one call</li>
+        </ul>
+        <p class="text-xs text-[#667574] mt-4">
+          That is why capture can finish quickly even with hundreds of assignments.
+          If the saved session fails, Chromium opens for login; if the APIs fail after login, it falls back to scraping the portal pages.
+          Some schools disable portal grades for younger students; those children may appear in the list but return no class data.
+        </p>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Change badges</h2>
+        <p class="text-sm text-[#445554] mb-4">Compared with the previous scrape/merge.</p>
+        <div class="space-y-3">
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge change-new badge">new</span>
+            <p class="text-sm text-[#667574]">Did not appear in the last scrape.</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge change-updated badge">updated</span>
+            <p class="text-sm text-[#667574]">Same assignment, but grade, status, due date, missing flag, assigned/graded time, or source changed.</p>
+          </div>
+        </div>
+        <p class="text-xs text-[#667574] mt-4">The dashboard shows a “Since last scrape” summary. Filter the table with the Change dropdown.</p>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Source badges &amp; filter</h2>
+        <p class="text-sm text-[#445554] mb-4">
+          Row badges show only unmerged items. Use the <strong class="text-ink">Sources</strong> filter for all three groups.
+        </p>
+        <div class="space-y-3">
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge badge analysis tone-ic">IC Only</span>
+            <p class="text-sm text-[#667574]">Found only in Infinite Campus.</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge badge analysis tone-calendar">Schoology Only</span>
+            <p class="text-sm text-[#667574]">Found only on the Schoology calendar / webcal feed.</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge source-merged badge">Merged</span>
+            <p class="text-sm text-[#667574]">In both systems — no source badge on the row; filter with Sources → Merged.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Which source showed it first</h2>
+        <p class="text-sm text-[#445554] mb-3">
+          The <strong class="text-ink">Patterns</strong> chart answers: where did the work show up first — <strong class="text-ink">Schoology</strong> or Infinite Campus?
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-sm text-[#445554]">
+          <li><strong class="text-ink">Schoology first</strong> — earlier on the Schoology calendar, or Schoology Only.</li>
+          <li><strong class="text-ink">Infinite Campus first</strong> — earlier in the gradebook, or IC Only.</li>
+          <li><strong class="text-ink">Merged items</strong> — both sources exist; the chart still picks the earlier of the two.</li>
+        </ul>
+        <p class="text-xs text-[#667574] mt-4">
+          Schoology Only rows count under Schoology even when the feed omits ICS <code class="text-xs bg-base-200 px-1 rounded">CREATED</code>.
+        </p>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Status badges</h2>
+        <p class="text-sm text-[#445554] mb-4">Completion state for the assignment.</p>
+        <div class="space-y-3">
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge completion-assigned badge">assigned</span>
+            <p class="text-sm text-[#667574]">On the list, not marked missing, and no grade yet.</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge completion-graded badge">graded</span>
+            <p class="text-sm text-[#667574]">Has a score or is marked complete/graded.</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge completion-missing badge">missing</span>
+            <p class="text-sm text-[#667574]">Marked missing in Infinite Campus (or treated as missing).</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Display settings</h2>
+        <p class="text-sm text-[#445554]">
+          On <a class="link link-primary" href="/settings">Settings</a> you can hide the Patterns &amp; grading process charts
+          and choose whether info/agenda rows show by default.
+        </p>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Item operations</h2>
+        <p class="text-sm text-[#445554] mb-3">
+          Local overrides live in <code class="text-xs bg-base-200 px-1 rounded">data/meta/item-overrides.json</code>
+          and re-apply on every merge.
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-sm text-[#445554]">
+          <li><strong class="text-ink">Informational titles</strong> — managed on <a class="link link-primary" href="/settings">Settings</a> (seeded with “Class Agenda”) plus bulk mark on the dashboard. Hidden by default; use <em>Show info / agendas</em>.</li>
+          <li><strong class="text-ink">Multiselect edit / merge</strong> — check rows in the assignment table. Use the bulk bar to mark info, assign teacher/class, or merge exactly one Infinite Campus row with one calendar-only row (optional lasting title alias).</li>
+          <li><strong class="text-ink">Title aliases</strong> — add, edit, or delete multiple rules on <a class="link link-primary" href="/settings">Settings</a> (e.g. Unit Test ↔ Test) so future merges succeed automatically.</li>
+        </ul>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Due badges</h2>
+        <p class="text-sm text-[#445554] mb-4">
+          Ungraded assignments show how soon they are due. Graded rows hide these badges.
+          Merged / Infinite Campus rows use the IC due date; calendar-only rows use the webcal start date (<code class="text-xs bg-base-200 px-1 rounded">DTSTART</code>) for upcoming cues only.
+          <strong class="text-ink">Overdue</strong> applies only to Infinite Campus or merged items with a due date — never calendar-only rows.
+        </p>
+        <div class="space-y-3">
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge badge analysis tone-danger">1 day overdue</span>
+            <p class="text-sm text-[#667574]">Past due on an IC or merged assignment (not used for calendar-only).</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge badge analysis tone-danger">due today</span>
+            <p class="text-sm text-[#667574]">Due on today’s date.</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge badge analysis tone-warn">due tomorrow</span>
+            <p class="text-sm text-[#667574]">Due the next calendar day.</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge badge analysis tone-info">due in 3 days</span>
+            <p class="text-sm text-[#667574]">Two through six days away.</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge badge analysis tone-info">due in 2 weeks</span>
+            <p class="text-sm text-[#667574]">Seven or more days away, shown in whole weeks.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Grade badges</h2>
+        <p class="text-sm text-[#445554] mb-4">Letter colors follow a standard percent scale when a score is available.</p>
+        <div class="space-y-3">
+          <div class="flex gap-3 items-start">
+            <div class="flex gap-1">
+              <span class="legend-badge grade-band-good badge"><span class="grade-letter">A</span></span>
+              <span class="legend-badge grade-band-good badge"><span class="grade-letter">B</span></span>
+            </div>
+            <p class="text-sm text-[#667574]">Green: A (≥ 90%) or B (80–89%).</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <div class="flex gap-1">
+              <span class="legend-badge grade-band-warn badge"><span class="grade-letter">C</span></span>
+              <span class="legend-badge grade-band-warn badge"><span class="grade-letter">D</span></span>
+            </div>
+            <p class="text-sm text-[#667574]">Yellow: C (70–79%) or D (60–69%).</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge grade-band-bad badge"><span class="grade-letter">F</span></span>
+            <p class="text-sm text-[#667574]">Red: F (below 60%).</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge no-grade badge">No grade yet</span>
+            <p class="text-sm text-[#667574]">No score has been recorded yet.</p>
+          </div>
+          <div class="flex gap-3 items-start">
+            <span class="legend-badge grade-band-good badge"><span class="grade-letter">EC</span> 5/0</span>
+            <p class="text-sm text-[#667574]">Extra credit: Infinite Campus scored points against 0 possible (for example 5/0). Shown in green.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Subject cards &amp; filtered patterns</h2>
+        <p class="text-sm text-[#445554] mb-4">
+          Cards use the same grade colors for the current overall class grade. Click a card to filter the assignment table
+          <strong class="text-ink">and</strong> the Patterns charts to that class.
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="subject-card band-good">
+            <h3 class="font-display font-semibold">Example · A/B</h3>
+            <div class="grade-display band-good mt-2">A</div>
+            <p class="text-xs text-[#667574] mt-2">On track</p>
+          </div>
+          <div class="subject-card band-warn">
+            <h3 class="font-display font-semibold">Example · C/D</h3>
+            <div class="grade-display band-warn mt-2">C</div>
+            <p class="text-xs text-[#667574] mt-2">Needs attention</p>
+          </div>
+          <div class="subject-card band-bad">
+            <h3 class="font-display font-semibold">Example · F</h3>
+            <div class="grade-display band-bad mt-2">F</div>
+            <p class="text-xs text-[#667574] mt-2">At risk</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Assigned, due, and graded dates</h2>
+        <ul class="list-disc pl-5 space-y-2 text-sm text-[#445554]">
+          <li><strong class="text-ink">Assigned</strong> comes from Infinite Campus <code class="text-xs bg-base-200 px-1 rounded">assignedDate</code> (when the work was created/started).</li>
+          <li><strong class="text-ink">Due</strong> comes from Infinite Campus <code class="text-xs bg-base-200 px-1 rounded">dueDate</code>, or from Schoology when only the calendar has it.</li>
+          <li><strong class="text-ink">Graded</strong> comes from Infinite Campus <code class="text-xs bg-base-200 px-1 rounded">scoreModifiedDate</code> when a score was entered.</li>
+        </ul>
+        <p class="text-xs text-[#667574] mt-4">Expand an assignment row for WebCal import time, IC first-seen/assigned time, and assign→grade turnaround.</p>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Assignment lead time</h2>
+        <p class="text-sm text-[#445554]">
+          Lead time is how many days before the due date an assignment first appeared.
+          For Infinite Campus, that usually means <strong class="text-ink">due date − assigned date</strong>.
+          Schoology calendars here ship without <code class="text-xs bg-base-200 px-1 rounded">CREATED</code>
+          (only title, description, start/end, UID, URL, and a feed-wide <code class="text-xs bg-base-200 px-1 rounded">DTSTAMP</code>).
+          Due dates from <code class="text-xs bg-base-200 px-1 rounded">DTSTART</code> stay accurate.
+          <strong class="text-ink">Imported · WebCal</strong> is download history only and is
+          <strong class="text-ink">not</strong> used for lead-time or notice badges. Calendar lead/notice
+          appears only when an event actually includes <code class="text-xs bg-base-200 px-1 rounded">CREATED</code>.
+        </p>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-3">Schoology calendar links</h2>
+        <p class="text-sm text-[#445554]">
+          After the first Infinite Campus capture, open <a class="link link-primary" href="/settings">Settings</a>
+          and add a webcal/ICS link for each child.
+          In Schoology, open the calendar and use the feed/export option to copy the webcal or ICS URL.
+        </p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

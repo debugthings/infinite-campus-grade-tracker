@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="gradebook">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Grade Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Sora', 'ui-sans-serif', 'system-ui'],
+            body: ['"Source Sans 3"', 'ui-sans-serif', 'system-ui'],
+          },
+          colors: {
+            ink: '#1c2a2a',
+            pine: '#0f6b5c',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root,
+    [data-theme="gradebook"] {
+      --rounded-box: 1rem;
+      --rounded-btn: 0.75rem;
+      --p: 174 72% 24%;
+      --pf: 174 72% 18%;
+      --pc: 0 0% 100%;
+      --s: 28 68% 46%;
+      --sf: 28 68% 38%;
+      --sc: 0 0% 100%;
+      --a: 199 70% 42%;
+      --af: 199 70% 34%;
+      --ac: 0 0% 100%;
+      --n: 180 8% 18%;
+      --nf: 180 8% 12%;
+      --nc: 150 20% 96%;
+      --b1: 150 25% 98%;
+      --b2: 150 18% 94%;
+      --b3: 150 12% 88%;
+      --bc: 180 12% 16%;
+    }
+    body {
+      font-family: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+      color: #1c2a2a;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(15, 107, 92, 0.10), transparent 55%),
+        radial-gradient(900px 420px at 90% 0%, rgba(196, 92, 38, 0.08), transparent 50%),
+        linear-gradient(180deg, #f7faf8 0%, #eef3f1 100%);
+      min-height: 100vh;
+    }
+    .panel {
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(28, 42, 42, 0.08);
+      box-shadow: 0 10px 30px rgba(28, 42, 42, 0.04);
+      backdrop-filter: blur(8px);
+    }
+    .alias-card textarea {
+      min-height: 5.5rem;
+    }
+    .progress-panel { display: none; }
+    .progress-panel.active { display: block; }
+  </style>
+</head>
+<body class="font-body">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 pb-16">
+    <header class="pt-7 pb-4">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p class="text-sm uppercase tracking-[0.18em] text-pine/70 font-semibold mb-2">Parent gradebook</p>
+          <h1 class="font-display text-3xl sm:text-4xl font-semibold text-ink tracking-tight">Settings</h1>
+          <p class="mt-2 text-sm text-[#5b6b6a] max-w-xl">
+            Schoology calendars and merge/classify rules live here, separate from the dashboard.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <a class="btn btn-primary" href="/">Dashboard</a>
+          <a class="btn btn-ghost" href="/help">Help</a>
+        </div>
+      </div>
+      <p id="status" class="mt-4 text-sm text-[#5b6b6a]"></p>
+      <div id="progressPanel" class="progress-panel panel rounded-2xl p-4 mt-3 max-w-xl" aria-live="polite">
+        <p class="progress-label font-semibold text-sm mb-2" id="progressLabel">Working…</p>
+        <progress class="progress progress-primary w-full" id="progressBar" value="8" max="100"></progress>
+        <p class="text-xs text-[#667574] mt-2" id="progressMeta"></p>
+      </div>
+    </header>
+
+    <main class="grid gap-4">
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-1">Display</h2>
+        <p class="text-sm text-[#445554] mb-4">
+          Dashboard layout preferences. These stay on this machine in <code class="text-xs bg-base-200 px-1 rounded">config.json</code>.
+        </p>
+        <div class="grid gap-3">
+          <label class="flex items-start gap-3 cursor-pointer">
+            <input
+              id="hidePatternsInput"
+              type="checkbox"
+              class="checkbox checkbox-primary mt-0.5"
+              {% if ui.hidePatterns %}checked{% endif %}
+            >
+            <span>
+              <span class="font-medium text-sm text-ink">Hide Patterns &amp; grading process</span>
+              <span class="block text-sm text-[#667574]">Removes the charts section (lead time, turnaround, first-seen) from each child tab.</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-3 cursor-pointer">
+            <input
+              id="showInformationalByDefaultInput"
+              type="checkbox"
+              class="checkbox checkbox-primary mt-0.5"
+              {% if ui.showInformationalByDefault %}checked{% endif %}
+            >
+            <span>
+              <span class="font-medium text-sm text-ink">Show info / agendas by default</span>
+              <span class="block text-sm text-[#667574]">Turns on the dashboard “Show info / agendas” filter when the page loads.</span>
+            </span>
+          </label>
+        </div>
+        <div class="mt-4">
+          <button type="button" class="btn btn-sm btn-primary" id="saveDisplayBtn">Save display settings</button>
+        </div>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-1">Schoology calendars</h2>
+        <p class="text-sm text-[#445554] mb-4">
+          One webcal/ICS link per child.
+          In Schoology: open the calendar, use the feed/export option, and copy the webcal or ICS URL.
+        </p>
+        {% if not has_students %}
+        <p class="text-sm text-[#667574]">Capture Infinite Campus on the dashboard first so children appear here.</p>
+        {% else %}
+        <div class="grid gap-4">
+          {% for item in students %}
+          <div class="rounded-xl border border-base-300 bg-base-100 p-4 {% if not item.hasWebcal %}ring-2 ring-warning/40{% endif %}">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h3 class="font-semibold">{{ item.student }}</h3>
+              {% if item.hasWebcal %}
+              <span class="badge badge-success badge-outline">Saved</span>
+              {% else %}
+              <span class="badge badge-warning badge-outline">Missing</span>
+              {% endif %}
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2 sm:items-end">
+              <label class="form-control grow">
+                <span class="label-text text-xs text-[#667574]">Webcal / ICS URL</span>
+                <input
+                  class="input input-bordered w-full"
+                  type="url"
+                  data-webcal-input="{{ item.slug }}"
+                  data-student-name="{{ item.student }}"
+                  placeholder="webcal://... or https://.../ical.ics"
+                  value="{{ item.webcalUrl or '' }}"
+                >
+              </label>
+              <button class="btn btn-primary" type="button" data-save-webcal="{{ item.slug }}">Save calendar</button>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-1">Informational titles</h2>
+        <p class="text-sm text-[#445554] mb-4">
+          Exact titles treated as non-graded info/agendas (hidden on the dashboard unless “Show info / agendas” is on).
+          One title per line.
+        </p>
+        <label class="form-control mb-3">
+          <textarea id="infoTitlesInput" class="textarea textarea-bordered text-sm h-28" placeholder="One title per line, e.g. Class Agenda">{% for title in (overrides.classifiers.informationalTitles or []) %}{{ title }}
+{% endfor %}</textarea>
+        </label>
+        <button type="button" class="btn btn-sm btn-primary" id="saveInfoTitlesBtn">Save informational titles</button>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-display text-lg font-semibold mb-1">Title aliases</h2>
+            <p class="text-sm text-[#445554]">
+              Each rule lists two or more titles that mean the same assignment. Edit titles one per line, then save.
+            </p>
+          </div>
+          <button type="button" class="btn btn-sm" id="addAliasBtn">Add alias rule</button>
+        </div>
+        <div id="aliasList" class="grid gap-3">
+          {% for alias in overrides.titleAliases %}
+          <div class="alias-card rounded-xl border border-base-300 bg-base-100 p-4" data-alias-id="{{ alias.id }}">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <p class="text-xs uppercase tracking-wide text-[#667574]">Rule {{ loop.index }}</p>
+              <button type="button" class="btn btn-xs btn-ghost text-error" data-delete-alias>Delete</button>
+            </div>
+            <textarea class="textarea textarea-bordered text-sm w-full" data-alias-titles>{% for title in alias.titles %}{{ title }}
+{% endfor %}</textarea>
+            <div class="mt-2 flex justify-end">
+              <button type="button" class="btn btn-xs btn-primary" data-save-alias>Save rule</button>
+            </div>
+          </div>
+          {% else %}
+          <p class="text-sm text-[#667574]" data-alias-empty>No alias rules yet. Add one, or merge two differently named rows on the dashboard with “Also save title alias” checked.</p>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-1">One-off pair links</h2>
+        <p class="text-sm text-[#445554] mb-4">
+          Forced IC ↔ calendar merges from the dashboard multiselect. Delete a link here if a merge was a mistake.
+        </p>
+        {% if overrides.pairLinks %}
+        <div class="overflow-x-auto rounded-xl border border-base-300">
+          <table class="table table-sm">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>IC key</th>
+                <th>Calendar UID</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for pair in overrides.pairLinks %}
+              <tr data-pair-id="{{ pair.id }}">
+                <td class="text-sm">{{ pair.student or "—" }}</td>
+                <td class="text-xs font-mono break-all max-w-[14rem]">{{ pair.icKey }}</td>
+                <td class="text-xs font-mono break-all max-w-[12rem]">{{ pair.calendarUid }}</td>
+                <td><button type="button" class="btn btn-xs btn-ghost text-error" data-delete-pair>Delete</button></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-sm text-[#667574]">No one-off pair links yet.</p>
+        {% endif %}
+      </section>
+    </main>
+  </div>
+
+  <template id="aliasCardTemplate">
+    <div class="alias-card rounded-xl border border-base-300 bg-base-100 p-4" data-alias-id="">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <p class="text-xs uppercase tracking-wide text-[#667574]">New rule</p>
+        <button type="button" class="btn btn-xs btn-ghost text-error" data-delete-alias>Delete</button>
+      </div>
+      <textarea class="textarea textarea-bordered text-sm w-full" data-alias-titles placeholder="Title A&#10;Title B"></textarea>
+      <div class="mt-2 flex justify-end">
+        <button type="button" class="btn btn-xs btn-primary" data-save-alias>Save rule</button>
+      </div>
+    </div>
+  </template>
+
+  <script>
+    const status = document.getElementById("status");
+    const progressPanel = document.getElementById("progressPanel");
+    const progressLabel = document.getElementById("progressLabel");
+    const progressBar = document.getElementById("progressBar");
+    const progressMeta = document.getElementById("progressMeta");
+    let progressTimer = null;
+
+    function showProgress(message) {
+      if (!progressPanel) return;
+      progressPanel.classList.add("active");
+      if (progressLabel) progressLabel.textContent = message || "Working…";
+      if (progressBar) progressBar.value = 8;
+      if (progressMeta) progressMeta.textContent = "Starting…";
+    }
+
+    function hideProgressSoon() {
+      if (!progressPanel) return;
+      window.setTimeout(() => progressPanel.classList.remove("active"), 800);
+    }
+
+    async function pollProgress() {
+      try {
+        const response = await fetch("/api/progress");
+        const data = await response.json();
+        if (!progressPanel) return;
+        progressPanel.classList.add("active");
+        if (progressLabel) progressLabel.textContent = data.message || "Working…";
+        if (progressBar) progressBar.value = Math.max(5, Math.min(100, Number(data.percent || 0)));
+        if (progressMeta) {
+          const bits = [];
+          if (data.phase) bits.push(data.phase);
+          if (data.total) bits.push(`step ${data.step || 0}/${data.total}`);
+          progressMeta.textContent = bits.join(" · ");
+        }
+      } catch (_err) {}
+    }
+
+    function startProgressPolling(label) {
+      showProgress(label);
+      if (progressTimer) window.clearInterval(progressTimer);
+      progressTimer = window.setInterval(pollProgress, 700);
+      pollProgress();
+    }
+
+    function stopProgressPolling() {
+      if (progressTimer) window.clearInterval(progressTimer);
+      progressTimer = null;
+    }
+
+    async function postJson(url, body, method) {
+      if (status) status.textContent = "Saving…";
+      startProgressPolling("Saving settings…");
+      try {
+        const response = await fetch(url, {
+          method: method || "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body || {}),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Request failed");
+        if (status) status.textContent = "Saved. Reloading…";
+        window.location.reload();
+      } catch (err) {
+        stopProgressPolling();
+        hideProgressSoon();
+        if (status) status.textContent = String(err.message || err);
+      }
+    }
+
+    document.querySelectorAll("[data-save-webcal]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const slug = button.getAttribute("data-save-webcal");
+        const input = document.querySelector(`[data-webcal-input="${slug}"]`);
+        if (!input) return;
+        const student = input.getAttribute("data-student-name") || "";
+        const webcalUrl = input.value.trim();
+        if (status) status.textContent = `Saving calendar for ${student}…`;
+        startProgressPolling("Saving calendar…");
+        try {
+          const response = await fetch("/api/config/webcal", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ student, webcal_url: webcalUrl }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Failed to save calendar");
+          if (webcalUrl) {
+            if (status) status.textContent = `Saved. Refreshing merge for ${student}…`;
+            const refresh = await fetch("/api/refresh", { method: "POST" });
+            const refreshData = await refresh.json();
+            if (!refresh.ok) throw new Error(refreshData.error || "Refresh failed");
+          }
+          if (status) status.textContent = "Saved. Reloading…";
+          window.location.reload();
+        } catch (err) {
+          stopProgressPolling();
+          hideProgressSoon();
+          if (status) status.textContent = String(err.message || err);
+        }
+      });
+    });
+
+    const saveDisplayBtn = document.getElementById("saveDisplayBtn");
+    if (saveDisplayBtn) {
+      saveDisplayBtn.addEventListener("click", () => {
+        const hidePatterns = !!(document.getElementById("hidePatternsInput") || {}).checked;
+        const showInformationalByDefault = !!(document.getElementById("showInformationalByDefaultInput") || {}).checked;
+        postJson("/api/config/ui", {
+          hidePatterns,
+          showInformationalByDefault,
+        });
+      });
+    }
+
+    const saveInfoTitlesBtn = document.getElementById("saveInfoTitlesBtn");
+    if (saveInfoTitlesBtn) {
+      saveInfoTitlesBtn.addEventListener("click", () => {
+        const raw = (document.getElementById("infoTitlesInput") || {}).value || "";
+        const informationalTitles = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        postJson("/api/overrides/classifiers", { informationalTitles });
+      });
+    }
+
+    function titlesFromTextarea(textarea) {
+      return String(textarea.value || "")
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+    }
+
+    function bindAliasCard(card) {
+      const saveBtn = card.querySelector("[data-save-alias]");
+      const deleteBtn = card.querySelector("[data-delete-alias]");
+      const textarea = card.querySelector("[data-alias-titles]");
+      if (saveBtn && textarea) {
+        saveBtn.addEventListener("click", () => {
+          const titles = titlesFromTextarea(textarea);
+          const id = card.getAttribute("data-alias-id") || "";
+          postJson("/api/overrides/alias", { id, titles });
+        });
+      }
+      if (deleteBtn) {
+        deleteBtn.addEventListener("click", () => {
+          const id = card.getAttribute("data-alias-id") || "";
+          if (!id) {
+            card.remove();
+            return;
+          }
+          postJson("/api/overrides/alias", { id }, "DELETE");
+        });
+      }
+    }
+
+    document.querySelectorAll(".alias-card").forEach(bindAliasCard);
+
+    const addAliasBtn = document.getElementById("addAliasBtn");
+    const aliasList = document.getElementById("aliasList");
+    const aliasTemplate = document.getElementById("aliasCardTemplate");
+    if (addAliasBtn && aliasList && aliasTemplate) {
+      addAliasBtn.addEventListener("click", () => {
+        const empty = aliasList.querySelector("[data-alias-empty]");
+        if (empty) empty.remove();
+        const node = aliasTemplate.content.cloneNode(true);
+        const card = node.querySelector(".alias-card");
+        aliasList.prepend(node);
+        if (card) bindAliasCard(card);
+      });
+    }
+
+    document.querySelectorAll("[data-delete-pair]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const row = button.closest("[data-pair-id]");
+        const id = row ? row.getAttribute("data-pair-id") : "";
+        if (!id) return;
+        postJson("/api/overrides/pair", { id }, "DELETE");
+      });
+    });
+  </script>
+</body>
+</html>

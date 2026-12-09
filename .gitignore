@@ -1,0 +1,17 @@
+# Local secrets / personal config (webcal tokens, portal URL, student names)
+config.json
+
+# Runtime storage — grades, calendars, sessions, notes, diffs (often PII)
+data/
+output/
+browser_profile/
+
+# Captures / exports that may contain PII
+*.har
+*.log
+
+# Python / tooling
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

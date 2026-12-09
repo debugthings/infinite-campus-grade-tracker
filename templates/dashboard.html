@@ -1,0 +1,2053 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="gradebook">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grade Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Sora', 'ui-sans-serif', 'system-ui'],
+            body: ['"Source Sans 3"', 'ui-sans-serif', 'system-ui'],
+          },
+          colors: {
+            ink: '#1c2a2a',
+            mist: '#eef4f2',
+            pine: '#0f6b5c',
+            moss: '#1a8f7a',
+            clay: '#c45c26',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root,
+    [data-theme="gradebook"] {
+      --rounded-box: 1rem;
+      --rounded-btn: 0.75rem;
+      --p: 174 72% 24%;
+      --pf: 174 72% 18%;
+      --pc: 0 0% 100%;
+      --s: 28 68% 46%;
+      --sf: 28 68% 38%;
+      --sc: 0 0% 100%;
+      --a: 199 70% 42%;
+      --af: 199 70% 34%;
+      --ac: 0 0% 100%;
+      --n: 180 8% 18%;
+      --nf: 180 8% 12%;
+      --nc: 150 20% 96%;
+      --b1: 150 25% 98%;
+      --b2: 150 18% 94%;
+      --b3: 150 12% 88%;
+      --bc: 180 12% 16%;
+      --in: 199 70% 42%;
+      --su: 152 55% 36%;
+      --wa: 38 92% 42%;
+      --er: 4 72% 48%;
+    }
+
+    body {
+      font-family: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+      color: #1c2a2a;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(26, 143, 122, 0.14), transparent 55%),
+        radial-gradient(900px 420px at 90% 0%, rgba(196, 92, 38, 0.08), transparent 50%),
+        linear-gradient(180deg, #f4f8f6 0%, #eef2f0 40%, #e8eeeb 100%);
+      min-height: 100vh;
+    }
+
+    .font-display { font-family: Sora, ui-sans-serif, system-ui, sans-serif; }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(28, 42, 42, 0.08);
+      box-shadow: 0 10px 30px rgba(28, 42, 42, 0.04);
+      backdrop-filter: blur(8px);
+    }
+
+    .subject-card {
+      transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+      border: 1px solid rgba(28, 42, 42, 0.08);
+      background: #fff;
+    }
+    .subject-card:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(15, 107, 92, 0.08); }
+    .subject-card.active {
+      border-color: #0f6b5c;
+      box-shadow: 0 0 0 2px rgba(15, 107, 92, 0.18);
+    }
+    .subject-card.band-good { background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 70%); }
+    .subject-card.band-warn { background: linear-gradient(180deg, #fffbeb 0%, #ffffff 70%); }
+    .subject-card.band-bad { background: linear-gradient(180deg, #fef2f2 0%, #ffffff 70%); }
+
+    .grade-display.band-good { color: #047857; }
+    .grade-display.band-warn { color: #b45309; }
+    .grade-display.band-bad { color: #b91c1c; }
+    .grade-display.band-none,
+    .grade-display.band-unknown { color: #0f6b5c; }
+
+    .assignment-row.hidden { display: none; }
+    .assignment-row td { vertical-align: top; }
+    .assignment-row.is-open { background: #f7fbf9; }
+    .assignment-row.is-checked {
+      background: #e7f5f1 !important;
+      box-shadow: inset 3px 0 0 #0f6b5c;
+    }
+    .assignment-row.is-checked.is-open {
+      background: #d8f3eb !important;
+    }
+
+    .assignment-list .checkbox[data-row-select],
+    thead .checkbox[data-select-all],
+    .bulk-bar .checkbox[data-bulk-save-alias] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 1.1rem;
+      height: 1.1rem;
+      min-height: 1.1rem;
+      margin: 0;
+      padding: 0;
+      border-radius: 0.3rem;
+      border: 1.5px solid rgba(28, 42, 42, 0.45) !important;
+      background-color: #ffffff !important;
+      background-image: none !important;
+      box-shadow: none;
+      opacity: 1;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+    .assignment-list .checkbox[data-row-select]:checked,
+    thead .checkbox[data-select-all]:checked,
+    .bulk-bar .checkbox[data-bulk-save-alias]:checked {
+      background-color: #0f6b5c !important;
+      border-color: #0f6b5c !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E") !important;
+      background-size: 0.85rem 0.85rem !important;
+      background-position: center !important;
+      background-repeat: no-repeat !important;
+    }
+    thead .checkbox[data-select-all]:indeterminate {
+      background-color: #0f6b5c !important;
+      border-color: #0f6b5c !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' d='M3.5 8h9'/%3E%3C/svg%3E") !important;
+      background-size: 0.85rem 0.85rem !important;
+      background-position: center !important;
+      background-repeat: no-repeat !important;
+    }
+
+    .grade-pill,
+    .badge.grade-band-good,
+    .badge.grade-band-warn,
+    .badge.grade-band-bad,
+    .badge.grade-band-unknown,
+    .badge.no-grade,
+    .badge.source-ic,
+    .badge.source-calendar,
+    .badge.source-merged,
+    .badge.change-new,
+    .badge.change-updated,
+    .badge.completion-assigned,
+    .badge.completion-graded,
+    .badge.completion-missing {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      border-radius: 999px;
+      padding: 0.15rem 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1.2;
+      border: 0;
+    }
+    .badge.source-ic,
+    .badge.tone-ic { background: #dbeafe; color: #1d4ed8; }
+    .badge.source-calendar,
+    .badge.tone-calendar { background: #fce7f3; color: #9d174d; }
+    .badge.source-merged,
+    .badge.tone-merged { background: #e0e7ff; color: #3730a3; }
+    .badge.change-new { background: #dcfce7; color: #166534; }
+    .badge.change-updated { background: #ffedd5; color: #c2410c; }
+    .badge.completion-assigned { background: #ffedd5; color: #b45309; }
+    .badge.completion-graded { background: #d1fae5; color: #047857; }
+    .badge.completion-missing { background: #fee2e2; color: #b91c1c; }
+    .badge.no-grade { background: #f3f4f6; color: #6b7280; }
+    .badge.grade-band-good { background: #d1fae5; color: #047857; }
+    .badge.grade-band-warn { background: #fef3c7; color: #b45309; }
+    .badge.grade-band-bad { background: #fee2e2; color: #b91c1c; }
+    .badge.grade-band-unknown { background: #e5e7eb; color: #374151; }
+    .badge .grade-letter { min-width: 1.1em; font-weight: 800; }
+
+    .badge.tone-good { background: #d1fae5; color: #047857; }
+    .badge.tone-info { background: #dbeafe; color: #1d4ed8; }
+    .badge.tone-warn { background: #fef3c7; color: #b45309; }
+    .badge.tone-danger { background: #fee2e2; color: #b91c1c; }
+    .badge.tone-accent { background: #ffedd5; color: #c2410c; }
+    .badge.tone-neutral { background: #f3f4f6; color: #4b5563; }
+    .badge.analysis {
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .meta-chip.tone-good { background: #ecfdf5; border-color: #a7f3d0; }
+    .meta-chip.tone-info { background: #eff6ff; border-color: #bfdbfe; }
+    .meta-chip.tone-warn { background: #fffbeb; border-color: #fde68a; }
+    .meta-chip.tone-danger { background: #fef2f2; border-color: #fecaca; }
+    .meta-chip.tone-accent { background: #fff7ed; border-color: #fed7aa; }
+    .meta-chip.tone-calendar { background: #fdf2f8; border-color: #fbcfe8; }
+    .meta-chip.tone-ic { background: #eff6ff; border-color: #bfdbfe; }
+    .meta-chip.tone-merged { background: #eef2ff; border-color: #c7d2fe; }
+    .meta-chip.tone-good .value { color: #047857; }
+    .meta-chip.tone-info .value { color: #1d4ed8; }
+    .meta-chip.tone-warn .value { color: #b45309; }
+    .meta-chip.tone-danger .value { color: #b91c1c; }
+    .meta-chip.tone-accent .value { color: #c2410c; }
+    .meta-chip.tone-calendar .value { color: #9d174d; }
+    .meta-chip.tone-ic .value { color: #1d4ed8; }
+    .meta-chip.tone-merged .value { color: #3730a3; }
+
+    .ms-dropdown .dropdown-content {
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      background: #ffffff !important;
+      border: 1px solid rgba(28, 42, 42, 0.12);
+      box-shadow: 0 14px 34px rgba(28, 42, 42, 0.14);
+      padding: 0.5rem;
+    }
+    .ms-dropdown .btn {
+      min-width: 9.5rem;
+      justify-content: space-between;
+      font-weight: 500;
+      gap: 0.5rem;
+      background: #ffffff !important;
+      border: 1px solid rgba(28, 42, 42, 0.14);
+      color: #1c2a2a;
+    }
+    .ms-dropdown .btn:hover,
+    .ms-dropdown .btn:focus {
+      background: #f7fbf9 !important;
+      border-color: rgba(15, 107, 92, 0.35);
+    }
+    .ms-dropdown.has-selection .btn {
+      background: #d8f3eb !important;
+      border-color: #0f6b5c !important;
+      color: #0f6b5c !important;
+    }
+    .ms-dropdown .ms-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 10rem;
+    }
+    .ms-dropdown .ms-all {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: #f3f7f5;
+      color: #0f6b5c;
+      font-weight: 600;
+      font-size: 0.82rem;
+      border-radius: 0.5rem;
+      padding: 0.45rem 0.55rem;
+      margin-bottom: 0.2rem;
+      cursor: pointer;
+    }
+    .ms-dropdown .ms-all:hover {
+      background: #e7f5f1;
+    }
+    .ms-dropdown label.ms-option {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.45rem 0.55rem;
+      border-radius: 0.55rem;
+      cursor: pointer;
+      background: #ffffff !important;
+      border: 1px solid rgba(28, 42, 42, 0.08);
+      color: #1c2a2a;
+    }
+    .ms-dropdown label.ms-option:hover {
+      background: #f3f7f5 !important;
+      border-color: rgba(15, 107, 92, 0.2);
+    }
+    .ms-dropdown label.ms-option.is-selected,
+    .ms-dropdown label.ms-option:has(input:checked) {
+      background: #cdeadf !important;
+      border-color: #0f6b5c !important;
+      box-shadow: inset 0 0 0 1px rgba(15, 107, 92, 0.18);
+    }
+    .ms-dropdown label.ms-option.is-selected .ms-option-text,
+    .ms-dropdown label.ms-option:has(input:checked) .ms-option-text {
+      color: #0b5a4d !important;
+      font-weight: 700;
+    }
+    .ms-dropdown .ms-option-text {
+      font-size: 0.82rem;
+      line-height: 1.2;
+      color: #1c2a2a;
+    }
+    .ms-dropdown .checkbox {
+      flex-shrink: 0;
+      width: 1.05rem;
+      height: 1.05rem;
+      border-radius: 0.3rem;
+      background-color: #ffffff !important;
+      border: 1.5px solid rgba(28, 42, 42, 0.35) !important;
+      --chkbg: #0f6b5c;
+      --chkfg: #ffffff;
+    }
+    .ms-dropdown .checkbox:checked,
+    .ms-dropdown label.ms-option.is-selected .checkbox {
+      background-color: #0f6b5c !important;
+      border-color: #0f6b5c !important;
+      opacity: 1;
+    }
+
+    .show-info-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0;
+      padding: 0.35rem 0.7rem;
+      border-radius: 0.75rem;
+      border: 1px solid rgba(28, 42, 42, 0.14);
+      background: #ffffff;
+      color: #1c2a2a;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .show-info-toggle:hover {
+      background: #f7fbf9;
+      border-color: rgba(15, 107, 92, 0.35);
+    }
+    .show-info-toggle:has(input:checked) {
+      background: #e7f5f1;
+      border-color: #0f6b5c;
+      color: #0f6b5c;
+    }
+
+    .date-filter {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem 0.75rem;
+      padding: 0.65rem 0.75rem;
+      margin-bottom: 0.15rem;
+      border-radius: 0.85rem;
+      border: 1px solid rgba(28, 42, 42, 0.08);
+      background: #f7fbf9;
+    }
+    .date-filter .date-filter-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #667574;
+    }
+    .date-chip {
+      border: 1px solid rgba(28, 42, 42, 0.12);
+      background: #ffffff;
+      color: #1c2a2a;
+      border-radius: 999px;
+      padding: 0.28rem 0.7rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+    .date-chip:hover {
+      border-color: rgba(15, 107, 92, 0.35);
+      background: #eef7f4;
+    }
+    .date-chip.is-active {
+      background: #0f6b5c;
+      border-color: #0f6b5c;
+      color: #ffffff;
+    }
+    .date-filter .date-inputs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .date-filter input[type="date"] {
+      background: #ffffff;
+      border: 1px solid rgba(28, 42, 42, 0.14);
+      border-radius: 0.55rem;
+      padding: 0.28rem 0.5rem;
+      font-size: 0.8rem;
+      color: #1c2a2a;
+      min-height: 1.9rem;
+    }
+    .show-info-toggle .toggle {
+      flex-shrink: 0;
+      border-color: rgba(28, 42, 42, 0.25);
+      background: #e8eeeb;
+    }
+    .show-info-toggle .toggle:checked {
+      background: #0f6b5c;
+      border-color: #0f6b5c;
+    }
+
+    .chart-shell {
+      position: relative;
+      height: 220px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: grid; gap: 1.1rem; }
+
+    .progress-panel { display: none; }
+    .progress-panel.active { display: block; }
+
+    .rich-text p { margin: 0 0 0.5rem; }
+    .rich-text ul { margin: 0 0 0.5rem; padding-left: 1.1rem; }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.65rem;
+    }
+    .meta-chip {
+      background: #f3f7f5;
+      border: 1px solid rgba(28, 42, 42, 0.06);
+      border-radius: 0.75rem;
+      padding: 0.55rem 0.7rem;
+    }
+    .meta-chip .label {
+      display: block;
+      font-size: 0.72rem;
+      color: #667574;
+      margin-bottom: 0.15rem;
+    }
+    .meta-chip .value {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: #1c2a2a;
+    }
+  </style>
+</head>
+<body class="font-body">
+  <div class="max-w-[1400px] mx-auto px-4 sm:px-6 pb-16">
+    <header class="pt-7 pb-4">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p class="text-sm uppercase tracking-[0.18em] text-pine/70 font-semibold mb-2">Parent gradebook</p>
+          <h1 class="font-display text-3xl sm:text-4xl font-semibold text-ink tracking-tight">Grade Tracker</h1>
+          {% if not first_launch %}
+          <p class="mt-2 text-sm text-[#5b6b6a]">
+            Updated {{ generated_at[:16].replace('T', ' ') if generated_at else "—" }}
+            · {{ students|length }} student{{ '' if students|length == 1 else 's' }}
+          </p>
+          {% else %}
+          <p class="mt-2 text-sm text-[#5b6b6a] max-w-xl">Capture Infinite Campus, attach each child’s Schoology calendar, then scan classes and patterns at a glance.</p>
+          {% endif %}
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="captureBtn" class="btn btn-primary" type="button">Capture Infinite Campus</button>
+          <button id="refreshBtn" class="btn btn-neutral" type="button"{% if first_launch %} disabled title="Capture Infinite Campus first"{% endif %}>Refresh Calendar + Merge</button>
+          <a class="btn btn-ghost" href="/settings">Settings</a>
+          <a class="btn btn-ghost" href="/help">Help</a>
+        </div>
+      </div>
+
+      <p id="status" class="mt-4 text-sm text-[#5b6b6a]">
+        {% if first_launch %}Fresh start. Follow the steps below to capture Infinite Campus, then add each child's Schoology calendar in Settings.
+        {% elif needs_webcal_setup %}Infinite Campus students are ready. Add Schoology calendars in <a class="link link-primary" href="/settings">Settings</a>, then refresh/merge.
+        {% elif has_webcal %}Ready. Capture scrapes every student; refresh pulls calendar updates.
+        {% else %}Capture Infinite Campus first. After students appear, add Schoology calendars in Settings.{% endif %}
+      </p>
+
+      <div id="progressPanel" class="progress-panel panel rounded-2xl p-4 mt-3 max-w-xl" aria-live="polite">
+        <p class="progress-label font-semibold text-sm mb-2" id="progressLabel">Working…</p>
+        <progress class="progress progress-primary w-full" id="progressBar" value="8" max="100"></progress>
+        <p class="text-xs text-[#667574] mt-2" id="progressMeta"></p>
+      </div>
+
+      {% if not first_launch %}
+      <div class="tabs tabs-boxed bg-white/70 mt-5 w-fit flex-wrap gap-1 p-1" role="tablist">
+        {% for item in students %}
+        <button class="tab {% if loop.first %}tab-active{% endif %}" type="button" data-tab="{{ item.slug }}">
+          {{ item.student }}{% if not item.hasWebcal %} · calendar{% endif %}
+        </button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </header>
+
+    <main class="grid gap-4">
+      {% if first_launch %}
+      <section class="panel rounded-2xl p-6 max-w-3xl">
+        <h2 class="font-display text-xl font-semibold mb-2">Getting started</h2>
+        <ol class="list-decimal pl-5 space-y-3 text-sm text-[#445554]">
+          <li><strong class="text-ink">Capture Infinite Campus</strong> — a Chromium window opens if needed; every child on the parent portal is scraped.</li>
+          <li><strong class="text-ink">Add each child's Schoology calendar</strong> — open <a class="link link-primary" href="/settings">Settings</a> and paste their webcal/ICS link (from Schoology calendar feed/export).</li>
+          <li><strong class="text-ink">Refresh anytime</strong> — calendar + merge without re-scraping IC. Re-capture when grades or classes change.</li>
+        </ol>
+        <p class="text-xs text-[#667574] mt-4">Passwords are never stored. Login stays in the local browser profile on this PC.</p>
+      </section>
+      {% endif %}
+
+      {% if needs_webcal_setup %}
+      <div class="alert alert-warning shadow-sm">
+        <span>
+          <strong>Next step:</strong> add Schoology calendars in
+          <a class="link font-semibold" href="/settings">Settings</a>
+          for
+          {% for name in missing_webcal %}{{ name }}{% if not loop.last %}, {% endif %}{% endfor %}.
+        </span>
+      </div>
+      {% endif %}
+
+      {% for item in students %}
+      {% set analytics = item.summary.analytics or {} %}
+      {% set analytics_bundle = item.summary.analyticsBundle or {'all': analytics, 'bySubject': {}} %}
+      {% set counts = analytics.counts or {} %}
+      {% set lead = analytics.lead or (item.summary.leadTime.overall if item.summary.leadTime else {}) %}
+      {% set lag = analytics.gradingLag or {} %}
+      {% set diff = item.summary.scrapeDiff or {} %}
+      <div class="tab-panel {% if loop.first %}active{% endif %}" id="panel-{{ item.slug }}" data-student-panel="{{ item.slug }}">
+
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="panel rounded-2xl p-4">
+            <p class="text-xs uppercase tracking-wide text-[#667574]">Assignments</p>
+            <p class="font-display text-3xl font-semibold mt-1">{{ counts.total or 0 }}</p>
+            <p class="text-xs text-[#667574] mt-1">{{ counts.graded or 0 }} graded · {{ counts.assigned or 0 }} open · {{ counts.missing or 0 }} missing</p>
+          </div>
+          <div class="panel rounded-2xl p-4">
+            <p class="text-xs uppercase tracking-wide text-[#667574]">Median notice</p>
+            <p class="font-display text-3xl font-semibold mt-1">{% if lead.medianDays is not none %}{{ lead.medianDays }}d{% else %}—{% endif %}</p>
+            <p class="text-xs text-[#667574] mt-1">Days before due when work first appears</p>
+          </div>
+          <div class="panel rounded-2xl p-4">
+            <p class="text-xs uppercase tracking-wide text-[#667574]">Assign → grade</p>
+            <p class="font-display text-3xl font-semibold mt-1">{% if lag.medianDays is not none %}{{ lag.medianDays }}d{% else %}—{% endif %}</p>
+            <p class="text-xs text-[#667574] mt-1">Median grading turnaround{% if lag.negativeCount %} · {{ lag.negativeCount }} before assign date{% endif %}</p>
+          </div>
+          <div class="panel rounded-2xl p-4">
+            <p class="text-xs uppercase tracking-wide text-[#667574]">Since last scrape</p>
+            {% if diff.hasBaseline %}
+            <p class="font-display text-3xl font-semibold mt-1">{{ (diff.newCount or 0) + (diff.updatedCount or 0) }}</p>
+            <p class="text-xs text-[#667574] mt-1">{{ diff.newCount or 0 }} new · {{ diff.updatedCount or 0 }} updated · {{ diff.removedCount or 0 }} removed</p>
+            {% else %}
+            <p class="font-display text-3xl font-semibold mt-1">—</p>
+            <p class="text-xs text-[#667574] mt-1">Capture again to unlock change tracking</p>
+            {% endif %}
+          </div>
+        </section>
+
+        <section class="panel rounded-2xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
+            <div>
+              <h2 class="font-display text-lg font-semibold">Subjects</h2>
+              <p class="text-sm text-[#667574]">
+                {% if ui.hidePatterns %}
+                Click a class to filter the assignment table. Click again to clear.
+                {% else %}
+                Click a class to filter the table and patterns. Click again to clear.
+                {% endif %}
+              </p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+            {% for course in item.summary.courses %}
+            <button
+              class="subject-card band-{{ course.overallGradeBand or 'none' }} rounded-2xl p-4 text-left"
+              type="button"
+              data-filter-subject="{{ course.subject }}"
+              data-panel="{{ item.slug }}"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h3 class="font-display font-semibold leading-snug">{{ course.subject }}</h3>
+                  <p class="text-sm text-[#667574] mt-1">{{ course.teacher or "Teacher TBD" }}</p>
+                </div>
+                <div class="grade-display band-{{ course.overallGradeBand or 'none' }} font-display text-3xl font-bold leading-none">
+                  {{ course.overallGradeLetter or course.overallGrade or "—" }}
+                </div>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-2 text-xs text-[#5b6b6a]">
+                <span class="badge badge-ghost">Assigned {{ course.assigned }}</span>
+                <span class="badge badge-ghost">Graded {{ course.graded }}</span>
+                <span class="badge badge-ghost">Missing {{ course.missing }}</span>
+              </div>
+            </button>
+            {% else %}
+            <p class="text-sm text-[#667574]">No class cards yet. Run a capture.</p>
+            {% endfor %}
+          </div>
+        </section>
+
+        {% if not ui.hidePatterns %}
+        <section class="panel rounded-2xl overflow-hidden" data-patterns-section="{{ item.slug }}">
+          <div class="collapse collapse-arrow">
+            <input type="checkbox" {% if loop.first %}checked{% endif %} />
+            <div class="collapse-title font-display text-lg font-semibold py-4 px-5">
+              Patterns &amp; grading process
+              <span class="block text-sm font-normal text-[#667574] mt-1">
+                Lead time, turnaround, and first visibility — follows the subject filter above
+              </span>
+            </div>
+            <div class="collapse-content px-5 pb-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <p class="text-sm text-[#445554]">
+                  Showing patterns for
+                  <strong data-patterns-scope="{{ item.slug }}">{{ analytics.scopeLabel or "All classes" }}</strong>
+                </p>
+                <p class="text-xs text-[#667574]">Use subject cards or the Subjects multi-select to narrow these charts.</p>
+              </div>
+
+              <ul class="text-sm text-[#445554] space-y-1.5 mb-5 list-disc pl-5" data-patterns-notes="{{ item.slug }}">
+                {% for note in analytics.processNotes %}
+                <li>{{ note }}</li>
+                {% endfor %}
+              </ul>
+
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="rounded-xl border border-base-300 bg-base-100 p-4" data-chart-card="subjects">
+                  <h3 class="font-semibold text-sm mb-2">Class standing</h3>
+                  <div class="chart-shell"><canvas id="chart-subjects-{{ item.slug }}"></canvas></div>
+                </div>
+                <div class="rounded-xl border border-base-300 bg-base-100 p-4">
+                  <h3 class="font-semibold text-sm mb-2">Score letters</h3>
+                  <div class="chart-shell"><canvas id="chart-letters-{{ item.slug }}"></canvas></div>
+                </div>
+                <div class="rounded-xl border border-base-300 bg-base-100 p-4">
+                  <h3 class="font-semibold text-sm mb-2">Advance notice (lead time)</h3>
+                  <div class="chart-shell"><canvas id="chart-lead-{{ item.slug }}"></canvas></div>
+                </div>
+                <div class="rounded-xl border border-base-300 bg-base-100 p-4">
+                  <h3 class="font-semibold text-sm mb-2">Assign → grade turnaround</h3>
+                  <div class="chart-shell"><canvas id="chart-lag-{{ item.slug }}"></canvas></div>
+                </div>
+                <div class="rounded-xl border border-base-300 bg-base-100 p-4">
+                  <h3 class="font-semibold text-sm mb-2">Which source showed it first</h3>
+                  <p class="text-xs text-[#667574] mb-2">
+                    Schoology includes calendar-only (unmerged) items. For merged work, the earlier of Schoology vs Infinite Campus wins.
+                  </p>
+                  <div class="chart-shell"><canvas id="chart-firstseen-{{ item.slug }}"></canvas></div>
+                </div>
+                <div class="rounded-xl border border-base-300 bg-base-100 p-4" data-chart-card="turnaround">
+                  <h3 class="font-semibold text-sm mb-2">Median grading days by class</h3>
+                  <div class="chart-shell"><canvas id="chart-turnaround-{{ item.slug }}"></canvas></div>
+                </div>
+              </div>
+
+              <script type="application/json" id="analytics-bundle-{{ item.slug }}">{{ analytics_bundle | tojson }}</script>
+            </div>
+          </div>
+        </section>
+        {% endif %}
+
+        <section class="panel rounded-2xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-end justify-between gap-3 mb-3">
+            <div>
+              <h2 class="font-display text-lg font-semibold">Assignments</h2>
+              <p class="text-sm text-[#667574]">Check rows to edit or merge. Expand a row for timing details.</p>
+            </div>
+            <p class="text-xs text-[#667574]"><span data-visible-count="{{ item.slug }}">0</span> shown</p>
+          </div>
+
+          <div
+            class="bulk-bar hidden mb-3 rounded-xl border border-pine/20 bg-[#eef7f4] px-3 py-2 flex flex-wrap gap-2 items-end"
+            data-bulk-bar="{{ item.slug }}"
+            data-student="{{ item.student }}"
+            data-subject-teachers='{{ item.subjectTeachers | tojson }}'
+            data-teacher-subjects='{{ item.teacherSubjects | tojson }}'
+          >
+            <p class="text-sm font-medium mr-2 self-center"><span data-bulk-count>0</span> selected</p>
+            <button type="button" class="btn btn-xs" data-bulk-kind="informational">Mark info</button>
+            <button type="button" class="btn btn-xs" data-bulk-kind="graded_work">Mark graded work</button>
+            <label class="form-control w-40">
+              <span class="label-text text-xs">Teacher</span>
+              <select class="select select-bordered select-xs" data-bulk-teacher>
+                <option value="">—</option>
+                {% for teacher in item.summary.filters.teachers %}
+                <option value="{{ teacher }}">{{ teacher }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label class="form-control w-40">
+              <span class="label-text text-xs">Class</span>
+              <select class="select select-bordered select-xs" data-bulk-subject>
+                <option value="">—</option>
+                {% for subject in item.summary.filters.subjects %}
+                <option value="{{ subject }}">{{ subject }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <button type="button" class="btn btn-xs btn-primary" data-bulk-assign>Save teacher/class</button>
+            <label class="label cursor-pointer gap-2 py-0 self-center">
+              <span class="label-text text-xs">Also save title alias</span>
+              <input type="checkbox" class="checkbox checkbox-xs" data-bulk-save-alias checked>
+            </label>
+            <button type="button" class="btn btn-xs btn-neutral" data-bulk-merge disabled title="Select one Infinite Campus row and one calendar row">Merge selected</button>
+            <button type="button" class="btn btn-xs btn-ghost" data-bulk-clear>Clear</button>
+            <p class="text-xs text-[#667574] w-full" data-bulk-hint></p>
+          </div>
+
+          <div class="filters flex flex-wrap gap-2 mb-4 items-center" data-filters-for="{{ item.slug }}">
+            <div class="date-filter" data-date-filter>
+              <span class="date-filter-label">Due date</span>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" class="date-chip is-active" data-date-preset="all">All</button>
+                <button type="button" class="date-chip" data-date-preset="this-week">This week</button>
+                <button type="button" class="date-chip" data-date-preset="last-2-weeks">Last 2 weeks</button>
+                <button type="button" class="date-chip" data-date-preset="next-2-weeks">Next 2 weeks</button>
+                <button type="button" class="date-chip" data-date-preset="this-month">This month</button>
+                <button type="button" class="date-chip" data-date-preset="last-2-months">Last 2 months</button>
+                <button type="button" class="date-chip" data-date-preset="this-quarter">This quarter</button>
+                <button type="button" class="date-chip" data-date-preset="last-quarter">Last quarter</button>
+              </div>
+              <div class="date-inputs">
+                <input type="date" data-date-from aria-label="Due date from">
+                <span class="text-xs text-[#667574]">to</span>
+                <input type="date" data-date-to aria-label="Due date to">
+              </div>
+            </div>
+
+            <div class="dropdown ms-dropdown" data-multiselect="subject">
+              <div tabindex="0" role="button" class="btn btn-sm">
+                <span class="ms-label" data-ms-label>Subjects</span>
+                <span class="badge badge-sm badge-primary" data-ms-count hidden>0</span>
+              </div>
+              <div tabindex="0" class="dropdown-content rounded-box w-64 max-h-72 overflow-auto">
+                <button type="button" class="ms-all" data-ms-all>All subjects</button>
+                {% for subject in item.summary.filters.subjects %}
+                <label class="ms-option">
+                  <input type="checkbox" class="checkbox checkbox-sm" value="{{ subject }}" data-ms-option>
+                  <span class="ms-option-text">{{ subject }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="dropdown ms-dropdown" data-multiselect="teacher">
+              <div tabindex="0" role="button" class="btn btn-sm">
+                <span class="ms-label" data-ms-label>Teachers</span>
+                <span class="badge badge-sm badge-primary" data-ms-count hidden>0</span>
+              </div>
+              <div tabindex="0" class="dropdown-content rounded-box w-64 max-h-72 overflow-auto">
+                <button type="button" class="ms-all" data-ms-all>All teachers</button>
+                {% for teacher in item.summary.filters.teachers %}
+                <label class="ms-option">
+                  <input type="checkbox" class="checkbox checkbox-sm" value="{{ teacher }}" data-ms-option>
+                  <span class="ms-option-text">{{ teacher }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="dropdown ms-dropdown" data-multiselect="completion">
+              <div tabindex="0" role="button" class="btn btn-sm">
+                <span class="ms-label" data-ms-label>Status</span>
+                <span class="badge badge-sm badge-primary" data-ms-count hidden>0</span>
+              </div>
+              <div tabindex="0" class="dropdown-content rounded-box w-52">
+                <button type="button" class="ms-all" data-ms-all>All statuses</button>
+                <label class="ms-option"><input type="checkbox" class="checkbox checkbox-sm" value="assigned" data-ms-option><span class="ms-option-text">Assigned</span></label>
+                <label class="ms-option"><input type="checkbox" class="checkbox checkbox-sm" value="graded" data-ms-option><span class="ms-option-text">Graded</span></label>
+                <label class="ms-option"><input type="checkbox" class="checkbox checkbox-sm" value="missing" data-ms-option><span class="ms-option-text">Missing</span></label>
+              </div>
+            </div>
+
+            <div class="dropdown ms-dropdown" data-multiselect="change">
+              <div tabindex="0" role="button" class="btn btn-sm">
+                <span class="ms-label" data-ms-label>Changes</span>
+                <span class="badge badge-sm badge-primary" data-ms-count hidden>0</span>
+              </div>
+              <div tabindex="0" class="dropdown-content rounded-box w-52">
+                <button type="button" class="ms-all" data-ms-all>All changes</button>
+                <label class="ms-option"><input type="checkbox" class="checkbox checkbox-sm" value="new" data-ms-option><span class="ms-option-text">New</span></label>
+                <label class="ms-option"><input type="checkbox" class="checkbox checkbox-sm" value="updated" data-ms-option><span class="ms-option-text">Updated</span></label>
+              </div>
+            </div>
+
+            <div class="dropdown ms-dropdown" data-multiselect="source">
+              <div tabindex="0" role="button" class="btn btn-sm">
+                <span class="ms-label" data-ms-label>Sources</span>
+                <span class="badge badge-sm badge-primary" data-ms-count hidden>0</span>
+              </div>
+              <div tabindex="0" class="dropdown-content rounded-box w-52">
+                <button type="button" class="ms-all" data-ms-all>All sources</button>
+                {% set source_labels = {'ic': 'IC Only', 'calendar': 'Schoology Only', 'merged': 'Merged'} %}
+                {% for source in item.summary.filters.sources %}
+                <label class="ms-option">
+                  <input
+                    type="checkbox"
+                    class="checkbox checkbox-sm"
+                    value="{{ source }}"
+                    data-ms-option
+                    data-ms-display="{{ source_labels.get(source, source) }}"
+                  >
+                  <span class="ms-option-text">{{ source_labels.get(source, source) }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+
+            <select class="select select-bordered select-sm bg-white" data-sort="sort">
+              <option value="date-desc" selected>Due (newest)</option>
+              <option value="date-asc">Due (oldest)</option>
+              <option value="assigned-desc">Assigned (newest)</option>
+              <option value="graded-desc">Graded (newest)</option>
+              <option value="title-asc">Title (A–Z)</option>
+              <option value="subject-asc">Subject (A–Z)</option>
+              <option value="teacher-asc">Teacher (A–Z)</option>
+              <option value="status-asc">Status</option>
+            </select>
+            <button class="btn btn-sm btn-ghost" type="button" data-clear-filters="{{ item.slug }}">Clear</button>
+            <label class="show-info-toggle" title="Show informational calendar items such as agendas">
+              <span>Show info / agendas</span>
+              <input type="checkbox" class="toggle toggle-sm toggle-primary" data-show-info {% if ui.showInformationalByDefault %}checked{% endif %}>
+            </label>
+          </div>
+
+          {% if item.summary.all %}
+          <div class="overflow-x-auto rounded-xl border border-base-300">
+            <table class="table table-sm">
+              <thead class="bg-base-200/70 text-xs uppercase tracking-wide">
+                <tr>
+                  <th class="w-8">
+                    <input type="checkbox" class="checkbox checkbox-xs" data-select-all="{{ item.slug }}" title="Select visible rows">
+                  </th>
+                  <th class="w-8"></th>
+                  <th>Assignment</th>
+                  <th>Class</th>
+                  <th>Teacher</th>
+                  <th>Assigned</th>
+                  <th>Due</th>
+                  <th>Grade</th>
+                  <th>Graded</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody class="assignment-list" data-assignment-list="{{ item.slug }}">
+                {% for row in item.summary.all %}
+                {% set completion = row.completion or 'assigned' %}
+                <tr
+                  class="assignment-row hover cursor-pointer"
+                  data-subject="{{ row.subject or 'Unknown' }}"
+                  data-teacher="{{ row.teacher or 'Unknown' }}"
+                  data-completion="{{ completion }}"
+                  data-source="{{ row.source or '' }}"
+                  data-change="{{ row.change or '' }}"
+                  data-kind="{{ row.itemKind or 'graded_work' }}"
+                  data-date="{{ row.bestDueDate or '' }}"
+                  data-assigned="{{ row.icAssignedAt or '' }}"
+                  data-graded="{{ row.icGradedAt or '' }}"
+                  data-title="{{ row.assignmentTitle or '' }}"
+                  data-override-key="{{ row.overrideKey or '' }}"
+                  data-ic-key="{{ row.icKey or '' }}"
+                  data-calendar-uid="{{ row.calendarUid or '' }}"
+                  data-student="{{ item.student }}"
+                  data-expand-toggle
+                >
+                  <td class="align-middle" data-stop-expand>
+                    <input type="checkbox" class="checkbox checkbox-xs" data-row-select>
+                  </td>
+                  <td class="text-[#667574]">
+                    <span class="expand-icon inline-block transition-transform">▸</span>
+                  </td>
+                  <td>
+                    <div class="font-medium text-sm leading-snug max-w-[18rem]">{{ row.assignmentTitle }}</div>
+                    <div class="mt-1.5 flex flex-wrap gap-1 max-w-[22rem]">
+                      {% if row.change %}<span class="badge change-{{ row.change }}">{{ row.change }}</span>{% endif %}
+                      {% for badge in row.analyticsBadges or [] %}
+                      <span class="badge analysis tone-{{ badge.tone }}">{{ badge.label }}</span>
+                      {% endfor %}
+                    </div>
+                  </td>
+                  <td class="text-sm whitespace-nowrap">{{ row.subject or "Unknown" }}</td>
+                  <td class="text-sm whitespace-nowrap">{{ row.teacher or "Unknown" }}</td>
+                  <td class="text-sm whitespace-nowrap">{{ row.icAssignedAt|shortdate }}</td>
+                  <td class="text-sm whitespace-nowrap">{{ row.bestDueDate|shortdate }}</td>
+                  <td>{{ row.grade|gradebadge|safe }}</td>
+                  <td class="text-sm whitespace-nowrap">{{ row.icGradedAt|shortdate }}</td>
+                  <td><span class="badge completion-{{ completion }}">{{ completion }}</span></td>
+                </tr>
+                <tr class="assignment-detail hidden bg-base-100" data-detail-for-title="{{ row.assignmentTitle or '' }}">
+                  <td colspan="10" class="!p-0">
+                    <div class="px-4 py-3 border-t border-base-200">
+                      <div class="meta-grid mb-3">
+                        <div class="meta-chip">
+                          <span class="label">Assigned (IC)</span>
+                          <span class="value">{{ row.icAssignedAt|shortdt }}</span>
+                        </div>
+                        <div class="meta-chip">
+                          <span class="label">Graded (IC)</span>
+                          <span class="value">{{ row.icGradedAt|shortdt }}</span>
+                        </div>
+                        <div class="meta-chip">
+                          <span class="label">Due</span>
+                          <span class="value">{{ row.bestDueDate|shortdate }}</span>
+                        </div>
+                        <div class="meta-chip tone-{{ row.lagTone or 'neutral' }}">
+                          <span class="label">Assign → grade</span>
+                          <span class="value">
+                            {% if row.gradingLagDays is not none %}
+                              {% if row.gradingLagDays < 0 %}{{ row.gradingLagDays|abs }}d before assign{% else %}{{ row.gradingLagDays }}d{% endif %}
+                            {% else %}—{% endif %}
+                          </span>
+                        </div>
+                        <div class="meta-chip {% if row.firstSeenTone == 'calendar' %}tone-calendar{% elif row.firstSeenTone == 'ic' %}tone-ic{% elif row.firstSeenTone == 'merged' %}tone-merged{% endif %}">
+                          <span class="label">Imported · WebCal</span>
+                          <span class="value">{{ (row.calendarImportedAt or row.firstSeenCalendarAt)|shortdt }}</span>
+                        </div>
+                        <div class="meta-chip {% if row.firstSeenTone == 'ic' %}tone-ic{% elif row.firstSeenTone == 'calendar' %}tone-calendar{% elif row.firstSeenTone == 'merged' %}tone-merged{% endif %}">
+                          <span class="label">First seen · IC</span>
+                          <span class="value">{{ row.firstSeenIcAt|shortdt }}</span>
+                        </div>
+                        <div class="meta-chip tone-{{ row.leadTone or 'neutral' }}">
+                          <span class="label">Lead time</span>
+                          <span class="value">
+                            {% if row.leadDays is not none %}
+                              {% if row.leadDays >= 0 %}{{ row.leadDays }}d before due{% else %}{{ (row.leadDays * -1) }}d after due{% endif %}
+                              {% if row.leadChannel %} · {{ row.leadChannel }}{% endif %}
+                            {% elif (row.source or '') in ['calendar', 'merged'] and not row.calendarCreatedAt %}
+                              unknown · feed has no CREATED
+                            {% else %}—{% endif %}
+                          </span>
+                        </div>
+                        <div class="meta-chip tone-{{ row.gradedVsDueTone or 'neutral' }}">
+                          <span class="label">Graded vs due</span>
+                          <span class="value">
+                            {% if row.gradedVsDueDays is not none %}
+                              {% if row.gradedVsDueDays < 0 %}{{ row.gradedVsDueDays|abs }}d before due{% elif row.gradedVsDueDays == 0 %}on due date{% else %}{{ row.gradedVsDueDays }}d after due{% endif %}
+                            {% else %}—{% endif %}
+                          </span>
+                        </div>
+                      </div>
+
+                      {% if row.changeDetails %}
+                      <p class="text-sm mb-2"><strong>Changed:</strong> {{ row.changeDetails|join('; ') }}</p>
+                      {% endif %}
+                      {% if row.status %}
+                      <p class="text-sm text-[#667574] mb-2"><strong>Status detail:</strong> {{ row.status }}</p>
+                      {% endif %}
+                      {% if row.assignmentDescription or row.calendarDescription or row.notes %}
+                      <div class="rich-text text-sm text-[#445554]">
+                        {{ (row.assignmentDescription or row.calendarDescription or "")|richtext|safe }}
+                        {% if row.notes %}{{ row.notes|richtext|safe }}{% endif %}
+                      </div>
+                      {% endif %}
+                      <p class="text-xs text-[#667574] mt-3">Use the checkboxes + bulk bar above the table to mark info, assign teacher/class, or merge an IC row with a calendar row.</p>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="text-sm text-[#667574]">No assignments for this student yet.</p>
+          {% endif %}
+        </section>
+      </div>
+      {% endfor %}
+    </main>
+  </div>
+
+  <script>
+    const chartRegistry = {};
+    const chartColors = {
+      pine: "#0f6b5c",
+      moss: "#1a8f7a",
+      clay: "#c45c26",
+      sky: "#2f7f9e",
+      slate: "#64748b",
+      good: "#047857",
+      warn: "#b45309",
+      bad: "#b91c1c",
+      mute: "#94a3b8",
+    };
+
+    function destroyCharts(slug) {
+      const group = chartRegistry[slug] || [];
+      group.forEach((chart) => chart.destroy());
+      chartRegistry[slug] = [];
+    }
+
+    function makeChart(slug, canvasId, config) {
+      const el = document.getElementById(canvasId);
+      if (!el || typeof Chart === "undefined") return;
+      const chart = new Chart(el, config);
+      chartRegistry[slug] = chartRegistry[slug] || [];
+      chartRegistry[slug].push(chart);
+    }
+
+    function loadAnalyticsBundle(slug) {
+      const raw = document.getElementById("analytics-bundle-" + slug);
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw.textContent || "{}");
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    function sumSeries(parts, key) {
+      if (!parts.length) return { labels: [], values: [] };
+      const labels = (parts[0].chart && parts[0].chart[key] && parts[0].chart[key].labels) || [];
+      const values = labels.map((_, idx) =>
+        parts.reduce((sum, part) => sum + Number(((part.chart || {})[key] || {}).values?.[idx] || 0), 0)
+      );
+      return { labels, values };
+    }
+
+    function mergeAnalytics(parts, subjects) {
+      if (!parts.length) return null;
+      if (parts.length === 1) return parts[0];
+      const subjectSet = new Set(subjects || []);
+      const gradeLetters = sumSeries(parts, "gradeLetters");
+      const leadBuckets = sumSeries(parts, "leadBuckets");
+      const gradingLagBuckets = sumSeries(parts, "gradingLagBuckets");
+      const firstSeen = sumSeries(parts, "firstSeen");
+      const subjectGrades = { labels: [], values: [] };
+      const subjectTurnaround = { labels: [], values: [] };
+      parts.forEach((part) => {
+        const grades = (part.chart && part.chart.subjectGrades) || { labels: [], values: [] };
+        (grades.labels || []).forEach((label, idx) => {
+          if (subjectSet.size && !subjectSet.has(label)) return;
+          subjectGrades.labels.push(label);
+          subjectGrades.values.push(Number(grades.values?.[idx] || 0));
+        });
+        const turnaround = (part.chart && part.chart.subjectTurnaround) || { labels: [], values: [] };
+        (turnaround.labels || []).forEach((label, idx) => {
+          if (subjectSet.size && !subjectSet.has(label)) return;
+          subjectTurnaround.labels.push(label);
+          subjectTurnaround.values.push(Number(turnaround.values?.[idx] || 0));
+        });
+      });
+      const total = parts.reduce((sum, part) => sum + Number((part.counts && part.counts.total) || 0), 0);
+      const label = subjects.length <= 2
+        ? subjects.join(" · ")
+        : `${subjects.length} classes`;
+      return {
+        scope: "multi",
+        scopeLabel: label,
+        counts: { total },
+        processNotes: [
+          `Patterns below are limited to ${label}.`,
+          `Combined view across ${subjects.length} selected classes (${total} assignments).`,
+        ],
+        chart: {
+          gradeLetters,
+          leadBuckets,
+          gradingLagBuckets,
+          firstSeen,
+          subjectGrades,
+          subjectTurnaround,
+        },
+      };
+    }
+
+    function resolveAnalytics(slug, subjects) {
+      const bundle = loadAnalyticsBundle(slug);
+      if (!bundle) return null;
+      const selected = Array.isArray(subjects) ? subjects.filter(Boolean) : (subjects ? [subjects] : []);
+      if (!selected.length) return bundle.all || null;
+      if (selected.length === 1) {
+        return (bundle.bySubject && bundle.bySubject[selected[0]]) || bundle.all || null;
+      }
+      const parts = selected
+        .map((subject) => bundle.bySubject && bundle.bySubject[subject])
+        .filter(Boolean);
+      return mergeAnalytics(parts, selected) || bundle.all || null;
+    }
+
+    function renderPatternNotes(slug, analytics) {
+      const list = document.querySelector(`[data-patterns-notes="${slug}"]`);
+      const scope = document.querySelector(`[data-patterns-scope="${slug}"]`);
+      if (scope) scope.textContent = (analytics && analytics.scopeLabel) || "All classes";
+      if (!list) return;
+      const notes = (analytics && analytics.processNotes) || [];
+      list.replaceChildren(
+        ...notes.map((note) => {
+          const item = document.createElement("li");
+          item.textContent = note;
+          return item;
+        })
+      );
+    }
+
+    function initChartsForPanel(slug, subjects) {
+      destroyCharts(slug);
+      const analytics = resolveAnalytics(slug, subjects || []);
+      if (!analytics) return;
+      const data = analytics.chart || {};
+      renderPatternNotes(slug, analytics);
+
+      const commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { mode: "index", intersect: false },
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: "#667574", maxRotation: 0, autoSkip: true } },
+          y: { beginAtZero: true, grid: { color: "rgba(28,42,42,0.06)" }, ticks: { color: "#667574", precision: 0 } },
+        },
+      };
+
+      makeChart(slug, "chart-subjects-" + slug, {
+        type: "bar",
+        data: {
+          labels: (data.subjectGrades && data.subjectGrades.labels) || [],
+          datasets: [{
+            data: (data.subjectGrades && data.subjectGrades.values) || [],
+            backgroundColor: chartColors.pine,
+            borderRadius: 8,
+            maxBarThickness: 36,
+          }],
+        },
+        options: {
+          ...commonOptions,
+          plugins: {
+            ...commonOptions.plugins,
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `Standing proxy: ${ctx.parsed.y}%`,
+              },
+            },
+          },
+          scales: {
+            ...commonOptions.scales,
+            y: { ...commonOptions.scales.y, max: 100 },
+          },
+        },
+      });
+
+      makeChart(slug, "chart-letters-" + slug, {
+        type: "doughnut",
+        data: {
+          labels: (data.gradeLetters && data.gradeLetters.labels) || [],
+          datasets: [{
+            data: (data.gradeLetters && data.gradeLetters.values) || [],
+            backgroundColor: [chartColors.good, "#34d399", chartColors.warn, "#f59e0b", chartColors.bad, chartColors.mute],
+            borderWidth: 0,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 12, color: "#445554" } } },
+          cutout: "62%",
+        },
+      });
+
+      makeChart(slug, "chart-lead-" + slug, {
+        type: "bar",
+        data: {
+          labels: (data.leadBuckets && data.leadBuckets.labels) || [],
+          datasets: [{
+            data: (data.leadBuckets && data.leadBuckets.values) || [],
+            backgroundColor: chartColors.sky,
+            borderRadius: 8,
+            maxBarThickness: 40,
+          }],
+        },
+        options: commonOptions,
+      });
+
+      makeChart(slug, "chart-lag-" + slug, {
+        type: "bar",
+        data: {
+          labels: (data.gradingLagBuckets && data.gradingLagBuckets.labels) || [],
+          datasets: [{
+            data: (data.gradingLagBuckets && data.gradingLagBuckets.values) || [],
+            backgroundColor: chartColors.clay,
+            borderRadius: 8,
+            maxBarThickness: 40,
+          }],
+        },
+        options: commonOptions,
+      });
+
+      makeChart(slug, "chart-firstseen-" + slug, {
+        type: "doughnut",
+        data: {
+          labels: (data.firstSeen && data.firstSeen.labels) || [],
+          datasets: [{
+            data: (data.firstSeen && data.firstSeen.values) || [],
+            backgroundColor: ["#db2777", "#3b82f6", chartColors.mute],
+            borderWidth: 0,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 12, color: "#445554" } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const total = (ctx.dataset.data || []).reduce((sum, n) => sum + Number(n || 0), 0) || 1;
+                  const value = Number(ctx.parsed || 0);
+                  const pct = Math.round((100 * value) / total);
+                  return `${ctx.label}: ${value} (${pct}%)`;
+                },
+              },
+            },
+          },
+          cutout: "62%",
+        },
+      });
+
+      makeChart(slug, "chart-turnaround-" + slug, {
+        type: "bar",
+        data: {
+          labels: (data.subjectTurnaround && data.subjectTurnaround.labels) || [],
+          datasets: [{
+            data: (data.subjectTurnaround && data.subjectTurnaround.values) || [],
+            backgroundColor: chartColors.moss,
+            borderRadius: 8,
+            maxBarThickness: 36,
+          }],
+        },
+        options: {
+          ...commonOptions,
+          plugins: {
+            ...commonOptions.plugins,
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `Median ${ctx.parsed.y}d`,
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function getMultiValues(root, name) {
+      return Array.from(root.querySelectorAll(`[data-multiselect="${name}"] [data-ms-option]:checked`))
+        .map((input) => input.value)
+        .filter(Boolean);
+    }
+
+    function setMultiValues(root, name, values) {
+      const selected = new Set(values || []);
+      root.querySelectorAll(`[data-multiselect="${name}"] [data-ms-option]`).forEach((input) => {
+        input.checked = selected.has(input.value);
+      });
+      updateMultiSelectLabel(root.querySelector(`[data-multiselect="${name}"]`));
+    }
+
+    function updateMultiSelectLabel(dropdown) {
+      if (!dropdown) return;
+      const labelEl = dropdown.querySelector("[data-ms-label]");
+      const countEl = dropdown.querySelector("[data-ms-count]");
+      const options = Array.from(dropdown.querySelectorAll("[data-ms-option]"));
+      const checked = options.filter((input) => input.checked);
+      const defaults = {
+        subject: "Subjects",
+        teacher: "Teachers",
+        completion: "Status",
+        change: "Changes",
+        source: "Sources",
+      };
+      const key = dropdown.getAttribute("data-multiselect") || "";
+      const fallback = defaults[key] || "Filter";
+
+      options.forEach((input) => {
+        const row = input.closest(".ms-option");
+        if (row) row.classList.toggle("is-selected", !!input.checked);
+      });
+      dropdown.classList.toggle("has-selection", checked.length > 0);
+
+      if (!checked.length) {
+        if (labelEl) labelEl.textContent = fallback;
+        if (countEl) {
+          countEl.hidden = true;
+          countEl.textContent = "0";
+        }
+        return;
+      }
+      if (checked.length === 1) {
+        if (labelEl) {
+          labelEl.textContent = checked[0].getAttribute("data-ms-display") || checked[0].value;
+        }
+      } else if (labelEl) {
+        labelEl.textContent = fallback;
+      }
+      if (countEl) {
+        countEl.hidden = false;
+        countEl.textContent = String(checked.length);
+      }
+    }
+
+    function matchesMulti(selected, value) {
+      return !selected.length || selected.includes(value || "");
+    }
+
+    function toIsoDate(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function startOfLocalDay(date) {
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    }
+
+    function addDays(date, days) {
+      const next = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      next.setDate(next.getDate() + days);
+      return next;
+    }
+
+    function startOfWeekMonday(date) {
+      const day = date.getDay();
+      const offset = day === 0 ? -6 : 1 - day;
+      return addDays(startOfLocalDay(date), offset);
+    }
+
+    function startOfMonth(date) {
+      return new Date(date.getFullYear(), date.getMonth(), 1);
+    }
+
+    function endOfMonth(date) {
+      return new Date(date.getFullYear(), date.getMonth() + 1, 0);
+    }
+
+    function quarterIndex(date) {
+      return Math.floor(date.getMonth() / 3);
+    }
+
+    function startOfQuarter(date) {
+      const q = quarterIndex(date);
+      return new Date(date.getFullYear(), q * 3, 1);
+    }
+
+    function endOfQuarter(date) {
+      const q = quarterIndex(date);
+      return new Date(date.getFullYear(), q * 3 + 3, 0);
+    }
+
+    function datePresetRange(preset, today = startOfLocalDay(new Date())) {
+      if (!preset || preset === "all") return { from: "", to: "" };
+      if (preset === "this-week") {
+        const from = startOfWeekMonday(today);
+        return { from: toIsoDate(from), to: toIsoDate(addDays(from, 6)) };
+      }
+      if (preset === "last-2-weeks") {
+        const weekStart = startOfWeekMonday(today);
+        const from = addDays(weekStart, -14);
+        return { from: toIsoDate(from), to: toIsoDate(addDays(weekStart, -1)) };
+      }
+      if (preset === "next-2-weeks") {
+        return { from: toIsoDate(today), to: toIsoDate(addDays(today, 13)) };
+      }
+      if (preset === "this-month") {
+        return { from: toIsoDate(startOfMonth(today)), to: toIsoDate(endOfMonth(today)) };
+      }
+      if (preset === "last-2-months") {
+        const end = addDays(startOfMonth(today), -1);
+        const from = new Date(today.getFullYear(), today.getMonth() - 2, 1);
+        return { from: toIsoDate(from), to: toIsoDate(end) };
+      }
+      if (preset === "this-quarter") {
+        return { from: toIsoDate(startOfQuarter(today)), to: toIsoDate(endOfQuarter(today)) };
+      }
+      if (preset === "last-quarter") {
+        const currentStart = startOfQuarter(today);
+        const prior = addDays(currentStart, -1);
+        return { from: toIsoDate(startOfQuarter(prior)), to: toIsoDate(endOfQuarter(prior)) };
+      }
+      return { from: "", to: "" };
+    }
+
+    function getDateFilterRange(filters) {
+      const fromInput = filters.querySelector("[data-date-from]");
+      const toInput = filters.querySelector("[data-date-to]");
+      return {
+        from: ((fromInput && fromInput.value) || "").slice(0, 10),
+        to: ((toInput && toInput.value) || "").slice(0, 10),
+      };
+    }
+
+    function setDateFilterRange(filters, from, to, activePreset) {
+      const fromInput = filters.querySelector("[data-date-from]");
+      const toInput = filters.querySelector("[data-date-to]");
+      if (fromInput) fromInput.value = from || "";
+      if (toInput) toInput.value = to || "";
+      filters.querySelectorAll("[data-date-preset]").forEach((chip) => {
+        const key = chip.getAttribute("data-date-preset") || "";
+        chip.classList.toggle("is-active", key === (activePreset || "custom"));
+      });
+      if (activePreset === "custom") {
+        filters.querySelectorAll("[data-date-preset]").forEach((chip) => chip.classList.remove("is-active"));
+      }
+    }
+
+    function matchesDateRange(value, from, to) {
+      if (!from && !to) return true;
+      const date = (value || "").slice(0, 10);
+      if (!date) return false;
+      if (from && date < from) return false;
+      if (to && date > to) return false;
+      return true;
+    }
+
+    function clearDateFilter(filters) {
+      setDateFilterRange(filters, "", "", "all");
+    }
+
+    function currentSubjectFilter(panelId) {
+      const panel = document.getElementById("panel-" + panelId);
+      if (!panel) return [];
+      const filters = panel.querySelector(`[data-filters-for="${panelId}"]`);
+      if (!filters) return [];
+      return getMultiValues(filters, "subject");
+    }
+
+    function syncSubjectCards(panelId) {
+      const panel = document.getElementById("panel-" + panelId);
+      if (!panel) return;
+      const selected = new Set(currentSubjectFilter(panelId));
+      panel.querySelectorAll(".subject-card").forEach((card) => {
+        card.classList.toggle("active", selected.has(card.dataset.filterSubject || ""));
+      });
+    }
+
+    function refreshPatterns(panelId) {
+      if (!document.querySelector(`[data-patterns-section="${panelId}"]`)) return;
+      initChartsForPanel(panelId, currentSubjectFilter(panelId));
+    }
+
+    function updateVisibleCount(panelId) {
+      const list = document.querySelector(`[data-assignment-list="${panelId}"]`);
+      const counter = document.querySelector(`[data-visible-count="${panelId}"]`);
+      if (!list || !counter) return;
+      const visible = list.querySelectorAll(".assignment-row:not(.hidden)").length;
+      counter.textContent = String(visible);
+    }
+
+    function closeDetail(row) {
+      const detail = row.nextElementSibling;
+      row.classList.remove("is-open");
+      const icon = row.querySelector(".expand-icon");
+      if (icon) icon.style.transform = "";
+      if (detail && detail.classList.contains("assignment-detail")) {
+        detail.classList.add("hidden");
+      }
+    }
+
+    function toggleDetail(row) {
+      const detail = row.nextElementSibling;
+      if (!detail || !detail.classList.contains("assignment-detail")) return;
+      const opening = detail.classList.contains("hidden");
+      row.parentElement.querySelectorAll(".assignment-row.is-open").forEach((openRow) => {
+        if (openRow !== row) closeDetail(openRow);
+      });
+      detail.classList.toggle("hidden", !opening);
+      row.classList.toggle("is-open", opening);
+      const icon = row.querySelector(".expand-icon");
+      if (icon) icon.style.transform = opening ? "rotate(90deg)" : "";
+    }
+
+    function applySort(panelId) {
+      const panel = document.getElementById("panel-" + panelId);
+      if (!panel) return;
+      const filters = panel.querySelector(`[data-filters-for="${panelId}"]`);
+      const list = panel.querySelector(`[data-assignment-list="${panelId}"]`);
+      const sortSelect = filters && filters.querySelector('[data-sort="sort"]');
+      if (!list || !sortSelect) return;
+      const mode = sortSelect.value || "date-desc";
+      const rows = Array.from(list.querySelectorAll(".assignment-row"));
+      const statusRank = { missing: 0, assigned: 1, graded: 2 };
+
+      rows.sort((a, b) => {
+        const titleA = (a.dataset.title || "").toLowerCase();
+        const titleB = (b.dataset.title || "").toLowerCase();
+        const subjectA = (a.dataset.subject || "").toLowerCase();
+        const subjectB = (b.dataset.subject || "").toLowerCase();
+        const teacherA = (a.dataset.teacher || "").toLowerCase();
+        const teacherB = (b.dataset.teacher || "").toLowerCase();
+        const dateA = a.dataset.date || "";
+        const dateB = b.dataset.date || "";
+        const assignedA = a.dataset.assigned || "";
+        const assignedB = b.dataset.assigned || "";
+        const gradedA = a.dataset.graded || "";
+        const gradedB = b.dataset.graded || "";
+        const statusA = statusRank[a.dataset.completion] ?? 9;
+        const statusB = statusRank[b.dataset.completion] ?? 9;
+
+        if (mode === "date-desc") {
+          if (!!dateA !== !!dateB) return dateA ? -1 : 1;
+          if (dateA !== dateB) return dateA < dateB ? 1 : -1;
+          return titleA.localeCompare(titleB);
+        }
+        if (mode === "date-asc") {
+          if (!!dateA !== !!dateB) return dateA ? -1 : 1;
+          if (dateA !== dateB) return dateA < dateB ? -1 : 1;
+          return titleA.localeCompare(titleB);
+        }
+        if (mode === "assigned-desc") {
+          if (!!assignedA !== !!assignedB) return assignedA ? -1 : 1;
+          if (assignedA !== assignedB) return assignedA < assignedB ? 1 : -1;
+          return titleA.localeCompare(titleB);
+        }
+        if (mode === "graded-desc") {
+          if (!!gradedA !== !!gradedB) return gradedA ? -1 : 1;
+          if (gradedA !== gradedB) return gradedA < gradedB ? 1 : -1;
+          return titleA.localeCompare(titleB);
+        }
+        if (mode === "title-asc") return titleA.localeCompare(titleB);
+        if (mode === "subject-asc") {
+          if (subjectA !== subjectB) return subjectA.localeCompare(subjectB);
+          return titleA.localeCompare(titleB);
+        }
+        if (mode === "teacher-asc") {
+          if (teacherA !== teacherB) return teacherA.localeCompare(teacherB);
+          return titleA.localeCompare(titleB);
+        }
+        if (mode === "status-asc") {
+          if (statusA !== statusB) return statusA - statusB;
+          return titleA.localeCompare(titleB);
+        }
+        return 0;
+      });
+
+      rows.forEach((row) => {
+        const detail = row.nextElementSibling;
+        list.appendChild(row);
+        if (detail && detail.classList.contains("assignment-detail")) {
+          list.appendChild(detail);
+        }
+      });
+    }
+
+    function applyFilters(panelId) {
+      const panel = document.getElementById("panel-" + panelId);
+      if (!panel) return;
+      const filters = panel.querySelector(`[data-filters-for="${panelId}"]`);
+      if (!filters) return;
+      const subjects = getMultiValues(filters, "subject");
+      const teachers = getMultiValues(filters, "teacher");
+      const completions = getMultiValues(filters, "completion");
+      const sources = getMultiValues(filters, "source");
+      const changes = getMultiValues(filters, "change");
+      const dateRange = getDateFilterRange(filters);
+      const showInfoInput = filters.querySelector("[data-show-info]");
+      const showInfo = !!(showInfoInput && showInfoInput.checked);
+      applySort(panelId);
+      panel.querySelectorAll(".assignment-row").forEach((row) => {
+        const kind = (row.dataset.kind || "graded_work").toLowerCase();
+        const infoOk = showInfo || kind !== "informational";
+        const show =
+          infoOk &&
+          matchesMulti(subjects, row.dataset.subject) &&
+          matchesMulti(teachers, row.dataset.teacher) &&
+          matchesMulti(completions, row.dataset.completion) &&
+          matchesMulti(sources, row.dataset.source) &&
+          matchesMulti(changes, row.dataset.change) &&
+          matchesDateRange(row.dataset.date, dateRange.from, dateRange.to);
+        row.classList.toggle("hidden", !show);
+        const detail = row.nextElementSibling;
+        if (detail && detail.classList.contains("assignment-detail")) {
+          if (!show) {
+            detail.classList.add("hidden");
+            row.classList.remove("is-open");
+            const icon = row.querySelector(".expand-icon");
+            if (icon) icon.style.transform = "";
+          }
+        }
+      });
+      syncSubjectCards(panelId);
+      updateVisibleCount(panelId);
+      refreshPatterns(panelId);
+      if (typeof updateBulkBar === "function") updateBulkBar(panelId);
+    }
+
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("tab-active"));
+        document.querySelectorAll(".tab-panel").forEach((panel) => panel.classList.remove("active"));
+        tab.classList.add("tab-active");
+        const panel = document.getElementById("panel-" + tab.dataset.tab);
+        if (panel) panel.classList.add("active");
+        refreshPatterns(tab.dataset.tab);
+      });
+    });
+
+    document.querySelectorAll(".subject-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const panelId = card.dataset.panel;
+        const panel = document.getElementById("panel-" + panelId);
+        const filters = panel.querySelector(`[data-filters-for="${panelId}"]`);
+        const subject = card.dataset.filterSubject || "";
+        if (!filters || !subject) return;
+        const selected = getMultiValues(filters, "subject");
+        const alreadyOnly = selected.length === 1 && selected[0] === subject;
+        setMultiValues(filters, "subject", alreadyOnly ? [] : [subject]);
+        applyFilters(panelId);
+      });
+    });
+
+    document.querySelectorAll("[data-filters-for]").forEach((filters) => {
+      const panelId = filters.getAttribute("data-filters-for");
+      filters.querySelectorAll(".ms-dropdown .dropdown-content").forEach((menu) => {
+        menu.addEventListener("click", (event) => event.stopPropagation());
+      });
+      filters.querySelectorAll("[data-ms-option]").forEach((input) => {
+        const syncOption = () => {
+          const option = input.closest(".ms-option");
+          if (option) option.classList.toggle("is-selected", !!input.checked);
+          updateMultiSelectLabel(input.closest("[data-multiselect]"));
+          applyFilters(panelId);
+        };
+        input.addEventListener("change", syncOption);
+        input.addEventListener("input", syncOption);
+      });
+      filters.querySelectorAll("[data-ms-all]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const dropdown = button.closest("[data-multiselect]");
+          if (!dropdown) return;
+          const name = dropdown.getAttribute("data-multiselect");
+          setMultiValues(filters, name, []);
+          applyFilters(panelId);
+        });
+      });
+      filters.querySelectorAll("[data-multiselect]").forEach((dropdown) => updateMultiSelectLabel(dropdown));
+      const sortSelect = filters.querySelector('[data-sort="sort"]');
+      if (sortSelect) {
+        sortSelect.addEventListener("change", () => applyFilters(panelId));
+      }
+      const showInfo = filters.querySelector("[data-show-info]");
+      if (showInfo) {
+        showInfo.addEventListener("change", () => applyFilters(panelId));
+      }
+      filters.querySelectorAll("[data-date-preset]").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          const preset = chip.getAttribute("data-date-preset") || "all";
+          const range = datePresetRange(preset);
+          setDateFilterRange(filters, range.from, range.to, preset);
+          applyFilters(panelId);
+        });
+      });
+      filters.querySelectorAll("[data-date-from], [data-date-to]").forEach((input) => {
+        input.addEventListener("change", () => {
+          setDateFilterRange(
+            filters,
+            (filters.querySelector("[data-date-from]") || {}).value || "",
+            (filters.querySelector("[data-date-to]") || {}).value || "",
+            "custom"
+          );
+          applyFilters(panelId);
+        });
+      });
+      applyFilters(panelId);
+    });
+
+    document.querySelectorAll("[data-clear-filters]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const panelId = button.getAttribute("data-clear-filters");
+        const panel = document.getElementById("panel-" + panelId);
+        const filters = panel.querySelector(`[data-filters-for="${panelId}"]`);
+        if (filters) {
+          ["subject", "teacher", "completion", "change", "source"].forEach((name) => {
+            setMultiValues(filters, name, []);
+          });
+          clearDateFilter(filters);
+        }
+        panel.querySelectorAll('select[data-sort="sort"]').forEach((select) => {
+          select.value = "date-desc";
+        });
+        applyFilters(panelId);
+      });
+    });
+
+    document.querySelectorAll("[data-expand-toggle]").forEach((row) => {
+      row.addEventListener("click", (event) => {
+        if (event.target.closest("[data-stop-expand]")) return;
+        toggleDetail(row);
+      });
+    });
+
+    async function postOverride(url, body) {
+      const status = document.getElementById("status");
+      if (status) status.textContent = "Saving override…";
+      startProgressPolling("Applying item override…");
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || "Override failed");
+        }
+        if (status) status.textContent = "Override saved. Reloading…";
+        window.location.reload();
+      } catch (err) {
+        stopProgressPolling();
+        hideProgressSoon();
+        if (status) status.textContent = String(err.message || err);
+      }
+    }
+
+    function selectedAssignmentRows(panelId) {
+      const list = document.querySelector(`[data-assignment-list="${panelId}"]`);
+      if (!list) return [];
+      return Array.from(list.querySelectorAll(".assignment-row")).filter((row) => {
+        const box = row.querySelector("[data-row-select]");
+        return box && box.checked && !row.classList.contains("hidden");
+      });
+    }
+
+    function describeMergeSelection(rows) {
+      const icRows = rows.filter((row) => (row.dataset.source || "") === "ic" && row.dataset.icKey);
+      const calRows = rows.filter((row) => (row.dataset.source || "") === "calendar" && row.dataset.calendarUid);
+      if (rows.length === 2 && icRows.length === 1 && calRows.length === 1) {
+        return {
+          ok: true,
+          hint: `Merge “${icRows[0].dataset.title}” (IC) with “${calRows[0].dataset.title}” (calendar).`,
+          merge: {
+            student: icRows[0].dataset.student || calRows[0].dataset.student || "",
+            icKey: icRows[0].dataset.icKey,
+            calendarUid: calRows[0].dataset.calendarUid,
+            icTitle: icRows[0].dataset.title || "",
+            calendarTitle: calRows[0].dataset.title || "",
+          },
+        };
+      }
+      if (!rows.length) {
+        return { ok: false, hint: "", merge: null };
+      }
+      return {
+        ok: false,
+        hint: "To merge, select exactly one Infinite Campus row and one calendar-only row.",
+        merge: null,
+      };
+    }
+
+    function syncRowSelectState(row) {
+      if (!row) return;
+      const box = row.querySelector("[data-row-select]");
+      row.classList.toggle("is-checked", !!(box && box.checked));
+    }
+
+    function syncVisibleRowSelectStates(panelId) {
+      const list = document.querySelector(`[data-assignment-list="${panelId}"]`);
+      if (!list) return;
+      list.querySelectorAll(".assignment-row").forEach((row) => syncRowSelectState(row));
+      const selectAll = document.querySelector(`[data-select-all="${panelId}"]`);
+      if (!selectAll) return;
+      const visible = Array.from(list.querySelectorAll(".assignment-row:not(.hidden) [data-row-select]"));
+      const checked = visible.filter((input) => input.checked);
+      selectAll.checked = visible.length > 0 && checked.length === visible.length;
+      selectAll.indeterminate = checked.length > 0 && checked.length < visible.length;
+    }
+
+    function updateBulkBar(panelId) {
+      const bar = document.querySelector(`[data-bulk-bar="${panelId}"]`);
+      if (!bar) return;
+      syncVisibleRowSelectStates(panelId);
+      const rows = selectedAssignmentRows(panelId);
+      const countEl = bar.querySelector("[data-bulk-count]");
+      const hintEl = bar.querySelector("[data-bulk-hint]");
+      const mergeBtn = bar.querySelector("[data-bulk-merge]");
+      if (countEl) countEl.textContent = String(rows.length);
+      bar.classList.toggle("hidden", rows.length === 0);
+      const mergeInfo = describeMergeSelection(rows);
+      if (mergeBtn) mergeBtn.disabled = !mergeInfo.ok;
+      if (hintEl) hintEl.textContent = mergeInfo.hint || (rows.length ? "Bulk edit applies to all selected rows." : "");
+    }
+
+    document.querySelectorAll("[data-assignment-list]").forEach((list) => {
+      const panelId = list.getAttribute("data-assignment-list");
+      list.addEventListener("change", (event) => {
+        if (!event.target.matches("[data-row-select]")) return;
+        syncRowSelectState(event.target.closest(".assignment-row"));
+        updateBulkBar(panelId);
+      });
+      list.addEventListener("click", (event) => {
+        const stop = event.target.closest("[data-stop-expand]");
+        if (stop) event.stopPropagation();
+      });
+    });
+
+    document.querySelectorAll("[data-select-all]").forEach((box) => {
+      box.addEventListener("change", () => {
+        const panelId = box.getAttribute("data-select-all");
+        const list = document.querySelector(`[data-assignment-list="${panelId}"]`);
+        if (!list) return;
+        list.querySelectorAll(".assignment-row:not(.hidden) [data-row-select]").forEach((input) => {
+          input.checked = box.checked;
+          syncRowSelectState(input.closest(".assignment-row"));
+        });
+        updateBulkBar(panelId);
+      });
+    });
+
+    function parseJsonMap(bar, attr) {
+      try {
+        const raw = bar.getAttribute(attr) || "{}";
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_err) {
+        return {};
+      }
+    }
+
+    function lookupMapValue(map, key) {
+      const needle = String(key || "").trim();
+      if (!needle) return "";
+      if (map[needle]) return String(map[needle]);
+      const lower = needle.toLowerCase();
+      for (const [entryKey, entryValue] of Object.entries(map)) {
+        if (String(entryKey).toLowerCase() === lower) return String(entryValue || "");
+      }
+      return "";
+    }
+
+    function ensureSelectValue(select, value) {
+      if (!select || !value) return;
+      const hasOption = Array.from(select.options).some((opt) => opt.value === value);
+      if (!hasOption) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value;
+        select.appendChild(option);
+      }
+      select.value = value;
+    }
+
+    function fillTeacherFromSubject(bar) {
+      const subjectSelect = bar.querySelector("[data-bulk-subject]");
+      const teacherSelect = bar.querySelector("[data-bulk-teacher]");
+      if (!subjectSelect || !teacherSelect) return;
+      const subject = subjectSelect.value || "";
+      if (!subject) return;
+      const teacher = lookupMapValue(parseJsonMap(bar, "data-subject-teachers"), subject);
+      ensureSelectValue(teacherSelect, teacher);
+    }
+
+    function fillSubjectFromTeacher(bar) {
+      const subjectSelect = bar.querySelector("[data-bulk-subject]");
+      const teacherSelect = bar.querySelector("[data-bulk-teacher]");
+      if (!subjectSelect || !teacherSelect) return;
+      const teacher = teacherSelect.value || "";
+      if (!teacher) return;
+      const subject = lookupMapValue(parseJsonMap(bar, "data-teacher-subjects"), teacher);
+      ensureSelectValue(subjectSelect, subject);
+    }
+
+    document.querySelectorAll("[data-bulk-bar]").forEach((bar) => {
+      const panelId = bar.getAttribute("data-bulk-bar");
+      const student = bar.dataset.student || "";
+
+      bar.querySelectorAll("[data-bulk-kind]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const kind = button.getAttribute("data-bulk-kind");
+          const rows = selectedAssignmentRows(panelId);
+          if (!rows.length) return;
+          postOverride("/api/overrides/batch", {
+            rows: rows.map((row) => ({
+              key: row.dataset.overrideKey || "",
+              kind,
+              title: row.dataset.title || "",
+              calendarUid: row.dataset.calendarUid || "",
+            })).filter((entry) => entry.key),
+          });
+        });
+      });
+
+      const subjectSelect = bar.querySelector("[data-bulk-subject]");
+      if (subjectSelect) {
+        subjectSelect.addEventListener("change", () => fillTeacherFromSubject(bar));
+      }
+      const teacherSelect = bar.querySelector("[data-bulk-teacher]");
+      if (teacherSelect) {
+        teacherSelect.addEventListener("change", () => fillSubjectFromTeacher(bar));
+      }
+
+      const assignBtn = bar.querySelector("[data-bulk-assign]");
+      if (assignBtn) {
+        assignBtn.addEventListener("click", () => {
+          const teacherBefore = (bar.querySelector("[data-bulk-teacher]") || {}).value || "";
+          const subjectBefore = (bar.querySelector("[data-bulk-subject]") || {}).value || "";
+          if (subjectBefore && !teacherBefore) fillTeacherFromSubject(bar);
+          if (teacherBefore && !subjectBefore) fillSubjectFromTeacher(bar);
+          const teacher = (bar.querySelector("[data-bulk-teacher]") || {}).value || "";
+          const subject = (bar.querySelector("[data-bulk-subject]") || {}).value || "";
+          const rows = selectedAssignmentRows(panelId);
+          if (!rows.length || (!teacher && !subject)) return;
+          postOverride("/api/overrides/batch", {
+            rows: rows.map((row) => ({
+              key: row.dataset.overrideKey || "",
+              teacher,
+              subject,
+              title: row.dataset.title || "",
+              calendarUid: row.dataset.calendarUid || "",
+            })).filter((entry) => entry.key),
+          });
+        });
+      }
+
+      const mergeBtn = bar.querySelector("[data-bulk-merge]");
+      if (mergeBtn) {
+        mergeBtn.addEventListener("click", () => {
+          const rows = selectedAssignmentRows(panelId);
+          const mergeInfo = describeMergeSelection(rows);
+          if (!mergeInfo.ok || !mergeInfo.merge) return;
+          const saveAlias = !!(bar.querySelector("[data-bulk-save-alias]") || {}).checked;
+          postOverride("/api/overrides/batch", {
+            merge: {
+              ...mergeInfo.merge,
+              student: mergeInfo.merge.student || student,
+              saveAlias,
+            },
+          });
+        });
+      }
+
+      const clearBtn = bar.querySelector("[data-bulk-clear]");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", () => {
+          const list = document.querySelector(`[data-assignment-list="${panelId}"]`);
+          if (list) {
+            list.querySelectorAll("[data-row-select]").forEach((input) => {
+              input.checked = false;
+            });
+          }
+          const selectAll = document.querySelector(`[data-select-all="${panelId}"]`);
+          if (selectAll) selectAll.checked = false;
+          updateBulkBar(panelId);
+        });
+      }
+    });
+
+    const progressPanel = document.getElementById("progressPanel");
+    const progressLabel = document.getElementById("progressLabel");
+    const progressBar = document.getElementById("progressBar");
+    const progressMeta = document.getElementById("progressMeta");
+    let progressTimer = null;
+
+    function showProgress(message) {
+      if (!progressPanel) return;
+      progressPanel.classList.add("active");
+      if (progressLabel) progressLabel.textContent = message || "Working…";
+      if (progressBar) progressBar.value = 8;
+      if (progressMeta) progressMeta.textContent = "Starting…";
+    }
+
+    function hideProgressSoon() {
+      if (!progressPanel) return;
+      window.setTimeout(() => progressPanel.classList.remove("active"), 800);
+    }
+
+    async function pollProgress() {
+      try {
+        const response = await fetch("/api/progress");
+        const data = await response.json();
+        if (!progressPanel) return;
+        progressPanel.classList.add("active");
+        if (progressLabel) progressLabel.textContent = data.message || "Working…";
+        if (progressBar) {
+          progressBar.value = Math.max(5, Math.min(100, Number(data.percent || 0)));
+        }
+        if (progressMeta) {
+          const bits = [];
+          if (data.phase) bits.push(data.phase);
+          if (data.total) bits.push(`step ${data.step || 0}/${data.total}`);
+          if (data.updatedAt) bits.push(String(data.updatedAt).replace("T", " ").slice(0, 19));
+          progressMeta.textContent = bits.join(" · ");
+        }
+      } catch (_err) {
+        // Keep the last known message if a poll fails mid-job.
+      }
+    }
+
+    function startProgressPolling(label) {
+      showProgress(label);
+      if (progressTimer) window.clearInterval(progressTimer);
+      progressTimer = window.setInterval(pollProgress, 700);
+      pollProgress();
+    }
+
+    function stopProgressPolling() {
+      if (progressTimer) {
+        window.clearInterval(progressTimer);
+        progressTimer = null;
+      }
+    }
+
+    async function postAction(url, label) {
+      const status = document.getElementById("status");
+      const captureBtn = document.getElementById("captureBtn");
+      const refreshBtn = document.getElementById("refreshBtn");
+      const refreshWasEnabled = refreshBtn && !refreshBtn.disabled;
+      if (captureBtn) captureBtn.disabled = true;
+      if (refreshBtn) refreshBtn.disabled = true;
+      status.textContent = label;
+      startProgressPolling(label);
+      try {
+        const response = await fetch(url, { method: "POST" });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || "Request failed");
+        }
+        await pollProgress();
+        status.textContent = (data.progress && data.progress.message) || "Done. Reloading...";
+        if (progressBar) progressBar.value = 100;
+        window.location.reload();
+      } catch (err) {
+        stopProgressPolling();
+        status.textContent = String(err.message || err);
+        if (progressLabel) progressLabel.textContent = String(err.message || err);
+        if (progressBar) progressBar.value = 100;
+        hideProgressSoon();
+        if (captureBtn) captureBtn.disabled = false;
+        if (refreshBtn && refreshWasEnabled) refreshBtn.disabled = false;
+      } finally {
+        stopProgressPolling();
+      }
+    }
+
+    const refreshBtn = document.getElementById("refreshBtn");
+    if (refreshBtn && !refreshBtn.disabled) {
+      refreshBtn.addEventListener("click", () => {
+        postAction("/api/refresh", "Refreshing calendar/merge...");
+      });
+    }
+    document.getElementById("captureBtn").addEventListener("click", () => {
+      postAction("/api/capture", "Capturing Infinite Campus…");
+    });
+
+    document.querySelectorAll(".tab-panel .collapse > input[type='checkbox']").forEach((input) => {
+      input.addEventListener("change", () => {
+        if (!input.checked) return;
+        const panel = input.closest(".tab-panel");
+        if (!panel || !panel.id.startsWith("panel-")) return;
+        const slug = panel.id.slice("panel-".length);
+        window.requestAnimationFrame(() => refreshPatterns(slug));
+      });
+    });
+
+    const firstPanel = document.querySelector(".tab-panel.active");
+    if (firstPanel) {
+      refreshPatterns(firstPanel.id.replace(/^panel-/, ""));
+    }
+  </script>
+</body>
+</html>
