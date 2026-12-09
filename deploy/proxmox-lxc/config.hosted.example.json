@@ -1,0 +1,35 @@
+{
+  "mode": "hosted",
+  "student_name": "",
+  "students": [],
+  "infinite_campus_url": "https://YOUR-DISTRICT.infinitecampus.org/campus/portal/parents/INDEX.jsp",
+  "schoology_webcal_url": "",
+  "timezone": "America/Denver",
+  "lookahead_days": 21,
+  "http_host": "0.0.0.0",
+  "http_port": 5055,
+  "playwright_headless": true,
+  "login_timeout_seconds": 120,
+  "hosted": {
+    "db_path": "/var/lib/grade-tracker/data/tracker.db"
+  },
+  "scheduler": {
+    "enabled": true,
+    "times_of_day": ["07:30", "16:30"],
+    "jitter_minutes": 20,
+    "active_weekdays": [0, 1, 2, 3, 4],
+    "school_year_start": "2026-08-17",
+    "school_year_end": "2027-05-28",
+    "holidays": [
+      "2026-09-07",
+      {"start": "2026-11-23", "end": "2026-11-27", "name": "Thanksgiving Break"},
+      {"start": "2026-12-21", "end": "2027-01-04", "name": "Winter Break"},
+      {"start": "2027-03-15", "end": "2027-03-19", "name": "Spring Break"}
+    ],
+    "headless": true
+  },
+  "ui": {
+    "hidePatterns": false,
+    "showInformationalByDefault": false
+  }
+}

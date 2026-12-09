@@ -1,0 +1,19 @@
+[Unit]
+Description=Infinite Campus Grade Tracker Auto-Refresh Scheduler
+After=network-online.target grade-tracker-web.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gradetracker
+Group=gradetracker
+WorkingDirectory=/opt/grade-tracker
+EnvironmentFile=/etc/grade-tracker/env
+ExecStart=/opt/grade-tracker/.venv/bin/python /opt/grade-tracker/scheduler.py
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

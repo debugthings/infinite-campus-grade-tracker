@@ -4,6 +4,7 @@ import datetime as dt
 import html
 import ipaddress
 import json
+import os
 import re
 import urllib.request
 from pathlib import Path
@@ -12,17 +13,28 @@ from urllib.parse import urlparse
 
 
 ROOT = Path(__file__).resolve().parent
-RAW_IC_DIR = ROOT / "data" / "raw" / "infinite-campus"
-RAW_SCHOOLOGY_DIR = ROOT / "data" / "raw" / "schoology"
-NORMALIZED_DIR = ROOT / "data" / "normalized"
-NOTES_DIR = ROOT / "data" / "notes"
-META_DIR = ROOT / "data" / "meta"
-OUTPUT_DIR = ROOT / "output"
-DEFAULT_CONFIG_PATH = ROOT / "config.json"
+DATA_DIR = Path(os.environ.get("TRACKER_DATA_DIR") or (ROOT / "data"))
+RAW_IC_DIR = DATA_DIR / "raw" / "infinite-campus"
+RAW_SCHOOLOGY_DIR = DATA_DIR / "raw" / "schoology"
+NORMALIZED_DIR = DATA_DIR / "normalized"
+NOTES_DIR = DATA_DIR / "notes"
+META_DIR = DATA_DIR / "meta"
+OUTPUT_DIR = Path(os.environ.get("TRACKER_OUTPUT_DIR") or (ROOT / "output"))
+DEFAULT_CONFIG_PATH = Path(os.environ.get("TRACKER_CONFIG_PATH") or (ROOT / "config.json"))
 EXAMPLE_CONFIG_PATH = ROOT / "config.example.json"
 SIGHTINGS_PATH = META_DIR / "assignment-sightings.json"
 OVERRIDES_PATH = META_DIR / "item-overrides.json"
 DEFAULT_INFORMATIONAL_TITLES = ["Class Agenda"]
+
+
+def is_hosted_mode(config: dict[str, Any] | None = None) -> bool:
+    env_mode = os.environ.get("TRACKER_MODE", "").strip().lower()
+    if env_mode in {"hosted", "server", "lxc"}:
+        return True
+    if env_mode in {"local", "desktop"}:
+        return False
+    cfg = config if isinstance(config, dict) else load_config()
+    return str(cfg.get("mode", "local")).strip().lower() in {"hosted", "server", "lxc"}
 
 
 def timestamp_slug(now: dt.datetime | None = None) -> str:
@@ -2442,7 +2454,7 @@ def resolve_webcal_for_student(
     return ""
 
 
-def run_pipeline(webcal_url: str | None = None) -> dict[str, Any]:
+def run_pipeline(webcal_url: str | None = None, *, run_id: int | None = None) -> dict[str, Any]:
     ensure_dirs()
     config = load_config()
 
@@ -2571,6 +2583,13 @@ def run_pipeline(webcal_url: str | None = None) -> dict[str, Any]:
     )
     note_dated, note_latest = write_markdown_note(student_results)
     dashboard_path = write_dashboard(student_results, generated_at)
+
+    try:
+        from storage import get_store
+
+        get_store().save_snapshot(payload, diff=combined_diff, run_id=run_id)
+    except Exception as exc:
+        print(f"[storage] Warning: failed to persist snapshot to SQLite: {exc}", flush=True)
 
     total_all = sum(len(item["summary"].get("all", [])) for item in student_results)
     total_upcoming = sum(len(item["summary"].get("upcoming", [])) for item in student_results)

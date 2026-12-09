@@ -11,9 +11,12 @@ from typing import Any, Protocol
 
 from job_progress import begin_job, end_job, set_progress
 from trackerlib import (
+    DATA_DIR,
+    META_DIR,
     ROOT,
     RAW_IC_DIR,
     ensure_dirs,
+    is_hosted_mode,
     load_config,
     names_match,
     normalize_text,
@@ -21,10 +24,10 @@ from trackerlib import (
     timestamp_slug,
 )
 
-BROWSER_PROFILE_DIR = ROOT / "browser_profile"
+BROWSER_PROFILE_DIR = DATA_DIR / "browser_profile" if is_hosted_mode() else ROOT / "browser_profile"
 SELECTORS_PATH = ROOT / "ic_selectors.json"
-DEBUG_DIR = ROOT / "data" / "raw" / "infinite-campus" / "debug"
-SESSION_PATH = ROOT / "data" / "meta" / "ic-session.json"
+DEBUG_DIR = RAW_IC_DIR / "debug"
+SESSION_PATH = META_DIR / "ic-session.json"
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -157,8 +160,59 @@ def wait_for_workspace(page, timeout_ms: int = 45000):
     raise RuntimeError("Timed out waiting for Infinite Campus workspace iframe.")
 
 
-def wait_for_login_or_portal(page, selectors: dict[str, Any], timeout_seconds: int = 300) -> str:
+def try_auto_login(page, selectors: dict[str, Any], credentials: dict[str, str]) -> bool:
+    """Fill Infinite Campus login form using credentials retrieved from OpenBao."""
+    username_selectors = selectors.get(
+        "login_username_selectors",
+        ["input#username", "input[name='username']", "input[type='text']", "input[type='email']"],
+    )
+    password_selectors = selectors.get(
+        "login_password_selectors",
+        ["input#password", "input[name='password']", "input[type='password']"],
+    )
+    submit_selectors = selectors.get(
+        "login_submit_selectors",
+        ["#signinbtn", "button[type='submit']", "input[type='submit']", "button:has-text('Log In')"],
+    )
+
+    user_input = None
+    for sel in username_selectors:
+        loc = page.locator(sel)
+        if loc.count() > 0 and loc.first.is_visible():
+            user_input = loc.first
+            break
+
+    pass_input = None
+    for sel in password_selectors:
+        loc = page.locator(sel)
+        if loc.count() > 0 and loc.first.is_visible():
+            pass_input = loc.first
+            break
+
+    if user_input is None or pass_input is None:
+        return False
+
+    user_input.fill(credentials["username"])
+    pass_input.fill(credentials["password"])
+
+    for sel in submit_selectors:
+        loc = page.locator(sel)
+        if loc.count() > 0 and loc.first.is_visible():
+            loc.first.click()
+            return True
+
+    pass_input.press("Enter")
+    return True
+
+
+def wait_for_login_or_portal(
+    page,
+    selectors: dict[str, Any],
+    timeout_seconds: int = 300,
+    credentials: dict[str, str] | None = None,
+) -> str:
     deadline = dt.datetime.now() + dt.timedelta(seconds=timeout_seconds)
+    auto_login_attempted = False
     while dt.datetime.now() < deadline:
         try:
             url = page.url
@@ -174,6 +228,12 @@ def wait_for_login_or_portal(page, selectors: dict[str, Any], timeout_seconds: i
                 if "nav-wrapper" in url.lower():
                     return "portal"
         if looks_like_login(url, text, selectors):
+            if credentials and not auto_login_attempted:
+                auto_login_attempted = True
+                set_progress("Submitting Infinite Campus login via OpenBao credentials…", phase="login", step=3, total=6)
+                try_auto_login(page, selectors, credentials)
+                page.wait_for_timeout(3000)
+                continue
             page.wait_for_timeout(1500)
             continue
         page.wait_for_timeout(1000)
@@ -1301,10 +1361,18 @@ def capture_infinite_campus(
     ensure_dirs()
     config = load_config()
     selectors = load_selectors()
-    portal_url = config.get("infinite_campus_url", "")
+    credentials = None
+    try:
+        from secrets_store import get_ic_credentials
+
+        credentials = get_ic_credentials()
+    except Exception as exc:
+        if is_hosted_mode(config):
+            raise RuntimeError(f"OpenBao credential lookup failed: {exc}") from exc
+    portal_url = (credentials or {}).get("portal_url") or config.get("infinite_campus_url", "")
     origin = campus_origin(portal_url)
     if headless is None:
-        headless = bool(config.get("playwright_headless", False))
+        headless = bool(config.get("playwright_headless", is_hosted_mode(config)))
     if login_timeout_seconds is None:
         login_timeout_seconds = int(config.get("login_timeout_seconds", 300))
     stamp = timestamp_slug()
@@ -1349,7 +1417,12 @@ def capture_infinite_campus(
                 step=3,
                 total=6,
             )
-            state = wait_for_login_or_portal(page, selectors, timeout_seconds=login_timeout_seconds)
+            state = wait_for_login_or_portal(
+                page,
+                selectors,
+                timeout_seconds=login_timeout_seconds,
+                credentials=credentials,
+            )
             if state != "portal":
                 save_debug_artifacts(page, f"{stamp}-login-timeout")
                 context.close()

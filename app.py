@@ -1379,17 +1379,67 @@ def capture():
         _job_lock.release()
 
 
+@app.get("/api/health")
+def api_health():
+    from secrets_store import get_openbao_client
+    from storage import get_store
+    from trackerlib import is_hosted_mode
+
+    store = get_store()
+    return jsonify(
+        {
+            "ok": True,
+            "mode": "hosted" if is_hosted_mode() else "local",
+            "dbPath": str(store.db_path),
+            "openbaoConfigured": get_openbao_client().is_configured(),
+        }
+    )
+
+
+@app.get("/api/runs")
+def api_runs():
+    from storage import get_store
+
+    limit = int(request.args.get("limit", 25))
+    return jsonify({"runs": get_store().list_runs(limit=limit)})
+
+
+@app.get("/api/scheduler/status")
+def api_scheduler_status():
+    from scheduler import check_active_day, load_scheduler_config
+    from storage import get_store
+    from zoneinfo import ZoneInfo
+
+    sched_cfg = load_scheduler_config()
+    tz = ZoneInfo(str(sched_cfg.get("timezone") or "America/Denver"))
+    today = dt.datetime.now(tz).date()
+    active, reason = check_active_day(today, sched_cfg)
+    return jsonify(
+        {
+            "config": sched_cfg,
+            "todayActive": active,
+            "todayReason": reason,
+            "state": get_store().get_scheduler_state(),
+        }
+    )
+
+
 def main() -> None:
+    import os
+    from trackerlib import is_hosted_mode
+
     ensure_dirs()
     config = load_config()
-    host = str(config.get("http_host", "127.0.0.1") or "127.0.0.1")
-    port = int(config.get("http_port", 5055))
-    if host not in {"127.0.0.1", "localhost", "::1"}:
+    hosted = is_hosted_mode(config)
+    default_host = "0.0.0.0" if hosted else "127.0.0.1"
+    host = str(os.environ.get("TRACKER_HOST") or config.get("http_host") or default_host)
+    port = int(os.environ.get("TRACKER_PORT") or config.get("http_port", 5055))
+    if host not in {"127.0.0.1", "localhost", "::1"} and not hosted:
         print(
             f"WARNING: http_host={host!r} is not loopback. "
             "The unauthenticated local API (capture, config, calendars) will be reachable on your network."
         )
-    print(f"Opening grade tracker at http://{host}:{port}")
+    print(f"Opening grade tracker ({'hosted' if hosted else 'local'} mode) at http://{host}:{port}")
     print("Capture will auto-scrape every student available in Infinite Campus.")
     app.run(host=host, port=port, debug=False, use_reloader=False, threaded=True)
 
