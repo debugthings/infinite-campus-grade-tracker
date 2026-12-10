@@ -129,7 +129,9 @@ If a child returns empty courses: check grades payload for `gradesEnabled` / `as
 
 - Compare against previous `data/normalized/latest-merged.json`
 - Badges: `new`, `updated`
-- Summary + removed list: `data/meta/latest-diff.json`
+- Each badge stays for 24 hours (`CHANGE_VISIBLE_HOURS`), recorded in `data/meta/change-marks.json`, so a morning change is still filterable after the afternoon scrape. While the new mark is inside that window the row stays `new` even if fields also changed; update details are still listed.
+- The first run after this shipped rebuilds marks from dated `merged-*.json` snapshots that are still inside the window. A snapshot that flags more than half its rows as new is skipped (that is the first filled catalog, not a day's work).
+- Summary + removed list: `data/meta/latest-diff.json`. Removed rows are still this-scrape-only.
 - First snapshot is baseline (no change badges yet)
 
 ## Progress reporting

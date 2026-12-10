@@ -120,7 +120,7 @@ Short version:
 - Grades: A/B green, C/D yellow, F red; EC green for extra credit `n/0`
 - Source: ic / calendar / merged
 - Status: assigned / graded / missing
-- Change: new / updated (vs previous scrape)
+- Change: new / updated, kept for 24 hours so a later scrape the same day does not clear them
 - Info / agenda: non-graded informational rows (e.g. Class Agenda); hidden unless “Show info / agendas”
 
 ### "Hide patterns" / "Hide Class Agenda" / "Merge differently named assignments" / "Assign calendar to a teacher"

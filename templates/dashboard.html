@@ -540,10 +540,10 @@
             <p class="text-xs text-[#667574] mt-1">Median grading turnaround{% if lag.negativeCount %} · {{ lag.negativeCount }} before assign date{% endif %}</p>
           </div>
           <div class="panel rounded-2xl p-4">
-            <p class="text-xs uppercase tracking-wide text-[#667574]">Since last scrape</p>
+            <p class="text-xs uppercase tracking-wide text-[#667574]">New or updated</p>
             {% if diff.hasBaseline %}
             <p class="font-display text-3xl font-semibold mt-1">{{ (diff.newCount or 0) + (diff.updatedCount or 0) }}</p>
-            <p class="text-xs text-[#667574] mt-1">{{ diff.newCount or 0 }} new · {{ diff.updatedCount or 0 }} updated · {{ diff.removedCount or 0 }} removed</p>
+            <p class="text-xs text-[#667574] mt-1">{{ diff.newCount or 0 }} new · {{ diff.updatedCount or 0 }} updated · kept {{ diff.visibleForHours or 24 }} hours</p>
             {% else %}
             <p class="font-display text-3xl font-semibold mt-1">—</p>
             <p class="text-xs text-[#667574] mt-1">Capture again to unlock change tracking</p>

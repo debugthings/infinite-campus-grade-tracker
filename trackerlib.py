@@ -23,7 +23,12 @@ OUTPUT_DIR = Path(os.environ.get("TRACKER_OUTPUT_DIR") or (ROOT / "output"))
 DEFAULT_CONFIG_PATH = Path(os.environ.get("TRACKER_CONFIG_PATH") or (ROOT / "config.json"))
 EXAMPLE_CONFIG_PATH = ROOT / "config.example.json"
 SIGHTINGS_PATH = META_DIR / "assignment-sightings.json"
+CHANGE_MARKS_PATH = META_DIR / "change-marks.json"
 OVERRIDES_PATH = META_DIR / "item-overrides.json"
+# New/updated badges stay filterable for a full day, including after a later scrape.
+CHANGE_VISIBLE_HOURS = 24
+# A snapshot that flags most of the catalog as new is the first filled merge, not a day's work.
+BOOTSTRAP_BULK_NEW_FRACTION = 0.5
 DEFAULT_INFORMATIONAL_TITLES = ["Class Agenda"]
 
 
@@ -1221,7 +1226,7 @@ def annotate_records_with_scrape_diff(
             item["changeDetails"] = []
         elif prior is None:
             item["change"] = "new"
-            item["changeDetails"] = ["appeared since last scrape"]
+            item["changeDetails"] = ["appeared within the last day"]
             new_count += 1
             changed_samples.append(
                 {
@@ -1296,8 +1301,234 @@ def annotate_records_with_scrape_diff(
         "new": [row for row in changed_samples if row.get("change") == "new"][:40],
         "updated": [row for row in changed_samples if row.get("change") == "updated"][:40],
         "removed": removed[:40],
+        "visibleForHours": CHANGE_VISIBLE_HOURS,
     }
     return annotated, summary
+
+
+def change_still_visible(detected_at: Any, now: dt.datetime | None = None) -> bool:
+    """True while a new/updated mark is still inside the retention window."""
+    detected = parse_timestamp(detected_at)
+    if detected is None:
+        return False
+    current = now or dt.datetime.now().astimezone()
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=dt.timezone.utc)
+    age = current - detected.astimezone(current.tzinfo)
+    return dt.timedelta(0) <= age < dt.timedelta(hours=CHANGE_VISIBLE_HOURS)
+
+
+def _change_sample(item: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "title": normalize_text(item.get("assignmentTitle")),
+        "subject": normalize_text(item.get("subject")),
+        "change": normalize_text(item.get("change")),
+        "details": list(item.get("changeDetails") or []),
+        "dueDate": date_only(item.get("bestDueDate")) or "",
+    }
+
+
+def load_change_marks(now: dt.datetime | None = None) -> dict[str, dict[str, Any]]:
+    """Load retained new/updated marks, or rebuild them from recent snapshots."""
+    ensure_dirs()
+    if CHANGE_MARKS_PATH.exists():
+        try:
+            payload = json.loads(CHANGE_MARKS_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            payload = None
+        items = payload.get("items") if isinstance(payload, dict) else None
+        if isinstance(items, dict):
+            return {key: value for key, value in items.items() if isinstance(value, dict)}
+    return bootstrap_change_marks(now or dt.datetime.now().astimezone())
+
+
+def save_change_marks(items: dict[str, dict[str, Any]]) -> Path:
+    ensure_dirs()
+    payload = {
+        "updatedAt": dt.datetime.now().astimezone().isoformat(),
+        "visibleForHours": CHANGE_VISIBLE_HOURS,
+        "items": items,
+    }
+    CHANGE_MARKS_PATH.write_text(json.dumps(payload, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+    return CHANGE_MARKS_PATH
+
+
+def _rows_with_student(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Assignment rows from a merged snapshot, with the student name filled in."""
+    rows: list[dict[str, Any]] = []
+    students = payload.get("students")
+    if isinstance(students, list) and students:
+        for block in students:
+            if not isinstance(block, dict):
+                continue
+            student_name = normalize_text(block.get("student"))
+            summary = block.get("summary") or {}
+            for row in summary.get("all") or []:
+                if not isinstance(row, dict):
+                    continue
+                item = dict(row)
+                if student_name and not normalize_text(item.get("student")):
+                    item["student"] = student_name
+                rows.append(item)
+        return rows
+    return list(index_assignments_from_payload(payload).values())
+
+
+def bootstrap_change_marks(now: dt.datetime) -> dict[str, dict[str, Any]]:
+    """Recover today's badges from dated merges made before retention existed."""
+    marks: dict[str, dict[str, Any]] = {}
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=dt.timezone.utc)
+    if not NORMALIZED_DIR.exists():
+        return marks
+    cutoff = now - dt.timedelta(hours=CHANGE_VISIBLE_HOURS)
+    for path in sorted(NORMALIZED_DIR.glob("merged-*.json")):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(payload, dict):
+            continue
+        generated = normalize_text(payload.get("generatedAt"))
+        detected = parse_timestamp(generated)
+        if detected is None or detected.astimezone(now.tzinfo) < cutoff:
+            continue
+        rows = _rows_with_student(payload)
+        flagged = []
+        for row in rows:
+            change = normalize_text(row.get("change"))
+            if change in {"new", "updated"}:
+                flagged.append((change, row))
+        new_count = sum(1 for change, _row in flagged if change == "new")
+        # The first merge against an empty catalog flags almost every row. Keeping
+        # those would make the New filter useless, so only small increments are recovered.
+        skip_bulk_new = bool(rows) and (new_count / len(rows)) > BOOTSTRAP_BULK_NEW_FRACTION
+        for change, row in flagged:
+            if change == "new" and skip_bulk_new:
+                continue
+            key = assignment_diff_key(row)
+            entry = marks.setdefault(key, {})
+            details = row.get("changeDetails") if isinstance(row.get("changeDetails"), list) else []
+            if change == "new":
+                previous = parse_timestamp(entry.get("newAt"))
+                if previous is None or detected < previous:
+                    entry["newAt"] = generated
+                    entry["newDetails"] = details or ["appeared within the last day"]
+            else:
+                previous = parse_timestamp(entry.get("updatedAt"))
+                if previous is None or detected > previous:
+                    entry["updatedAt"] = generated
+                    entry["updatedDetails"] = details
+    return marks
+
+
+def prune_change_marks(
+    marks: dict[str, dict[str, Any]],
+    now: dt.datetime,
+) -> dict[str, dict[str, Any]]:
+    """Drop marks well past the window so the file does not grow without bound."""
+    horizon = dt.timedelta(days=7)
+    kept: dict[str, dict[str, Any]] = {}
+    for key, entry in marks.items():
+        if not isinstance(entry, dict):
+            continue
+        cleaned: dict[str, Any] = {}
+        for field, detail_field in (("newAt", "newDetails"), ("updatedAt", "updatedDetails")):
+            detected = parse_timestamp(entry.get(field))
+            if detected is None:
+                continue
+            age = now - detected.astimezone(now.tzinfo)
+            if age >= horizon:
+                continue
+            cleaned[field] = normalize_text(entry.get(field))
+            details = entry.get(detail_field)
+            if isinstance(details, list):
+                cleaned[detail_field] = details
+        if cleaned:
+            kept[key] = cleaned
+    return kept
+
+
+def _retained_new_details(entry: dict[str, Any]) -> list[str]:
+    details = [
+        normalize_text(detail)
+        for detail in (entry.get("newDetails") or [])
+        if normalize_text(detail) and "appeared" not in normalize_text(detail).lower()
+    ]
+    return ["appeared within the last day", *details]
+
+
+def apply_sticky_change_marks(
+    records: list[dict[str, Any]],
+    marks: dict[str, dict[str, Any]],
+    *,
+    now: dt.datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Keep new/updated badges until they are a day old, across later scrapes.
+
+    A row that first appeared during the window stays "new" even if a later
+    scrape also changed a grade or date. Update details are still attached.
+    """
+    current = now or dt.datetime.now().astimezone()
+    now_iso = current.isoformat()
+    for item in records:
+        key = assignment_diff_key(item)
+        entry = marks.get(key)
+        if not isinstance(entry, dict):
+            entry = {}
+        immediate = normalize_text(item.get("change"))
+        details = [normalize_text(detail) for detail in (item.get("changeDetails") or []) if normalize_text(detail)]
+        if immediate == "new":
+            entry["newAt"] = now_iso
+            entry["newDetails"] = details or ["appeared within the last day"]
+        elif immediate == "updated":
+            entry["updatedAt"] = now_iso
+            entry["updatedDetails"] = details
+
+        new_visible = change_still_visible(entry.get("newAt"), current)
+        updated_visible = change_still_visible(entry.get("updatedAt"), current)
+        if new_visible:
+            sticky_details = _retained_new_details(entry)
+            if updated_visible:
+                for detail in entry.get("updatedDetails") or []:
+                    text = normalize_text(detail)
+                    if text and text not in sticky_details:
+                        sticky_details.append(text)
+            item["change"] = "new"
+            item["changeDetails"] = sticky_details
+        elif updated_visible:
+            item["change"] = "updated"
+            item["changeDetails"] = [
+                normalize_text(detail)
+                for detail in (entry.get("updatedDetails") or [])
+                if normalize_text(detail)
+            ]
+        else:
+            item["change"] = ""
+            item["changeDetails"] = []
+
+        if entry.get("newAt") or entry.get("updatedAt"):
+            marks[key] = entry
+    return records
+
+
+def recount_retained_changes(
+    records: list[dict[str, Any]],
+    scrape_diff: dict[str, Any],
+) -> dict[str, Any]:
+    """Make the summary counts match badges that are still inside the window."""
+    updated = dict(scrape_diff)
+    new_rows = [_change_sample(item) for item in records if item.get("change") == "new"]
+    updated_rows = [_change_sample(item) for item in records if item.get("change") == "updated"]
+    new_rows.sort(key=lambda row: (row.get("dueDate") or "", row.get("title") or ""))
+    updated_rows.sort(key=lambda row: (row.get("dueDate") or "", row.get("title") or ""))
+    updated["newCount"] = len(new_rows)
+    updated["updatedCount"] = len(updated_rows)
+    updated["unchangedCount"] = sum(1 for item in records if not item.get("change"))
+    updated["new"] = new_rows[:40]
+    updated["updated"] = updated_rows[:40]
+    updated["visibleForHours"] = CHANGE_VISIBLE_HOURS
+    return updated
 
 
 def build_lead_time_analysis(records: list[dict[str, Any]]) -> dict[str, Any]:
@@ -2112,6 +2343,7 @@ def empty_scrape_diff() -> dict[str, Any]:
         "new": [],
         "updated": [],
         "removed": [],
+        "visibleForHours": CHANGE_VISIBLE_HOURS,
     }
 
 
@@ -2488,6 +2720,9 @@ def run_pipeline(webcal_url: str | None = None, *, run_id: int | None = None) ->
         except Exception:
             previous_payload = None
 
+    observed_dt = parse_timestamp(observed_at) or dt.datetime.now().astimezone()
+    change_marks = load_change_marks(observed_dt)
+
     for student_block in capture_students:
         student_name = student_block.get("student") or "Student Name"
         calendar_url = resolve_webcal_for_student(config, student_name, webcal_url)
@@ -2533,6 +2768,12 @@ def run_pipeline(webcal_url: str | None = None, *, run_id: int | None = None) ->
             annotated_records,
             previous_for_student,
         )
+        diffed_records = apply_sticky_change_marks(
+            diffed_records,
+            change_marks,
+            now=observed_dt,
+        )
+        scrape_diff = recount_retained_changes(diffed_records, scrape_diff)
         summary = build_summary(
             diffed_records,
             int(config.get("lookahead_days", 21)),
@@ -2545,6 +2786,8 @@ def run_pipeline(webcal_url: str | None = None, *, run_id: int | None = None) ->
                 "summary": summary,
             }
         )
+
+    save_change_marks(prune_change_marks(change_marks, observed_dt))
 
     generated_at = observed_at
     combined_diff = empty_scrape_diff()
