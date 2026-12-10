@@ -48,6 +48,8 @@
 | GET | `/api/progress` | Live capture/refresh progress |
 | GET | `/api/meta` | Lead-time analysis |
 | POST | `/api/config/webcal` | Save/clear one child's calendar |
+| GET/POST | `/api/config/scheduler` | Read or save the automatic refresh schedule |
+| GET | `/api/scheduler/status` | Schedule plus next/last run |
 | POST | `/api/refresh` | Fetch ICS + merge |
 | POST | `/api/capture` | Playwright IC capture + merge |
 
@@ -106,6 +108,13 @@ If a child returns empty courses: check grades payload for `gradesEnabled` / `as
 - `hidePatterns`: hide Patterns & grading process charts on the dashboard.
 - `showInformationalByDefault`: check “Show info / agendas” on load.
 - Settings page + `GET/POST /api/config/ui`.
+
+## Refresh schedule (`config.json` → `scheduler`)
+
+- Edited on Settings → Automatic refresh (`GET/POST /api/config/scheduler`).
+- Fields: `enabled`, `times_of_day` (`HH:MM`), `jitter_minutes` (0–180), `active_weekdays` (0=Mon … 6=Sun), `school_year_start`, `school_year_end`, `holidays` (a date string or `{start, end, name}`).
+- The hosted daemon re-reads the file about every 20 seconds. A changed schedule gets a new jittered next run; an unchanged schedule keeps the run it already picked.
+- Status: `GET /api/scheduler/status`.
 
 ## Item overrides (`data/meta/item-overrides.json`)
 

@@ -77,7 +77,7 @@
           <p class="text-sm uppercase tracking-[0.18em] text-pine/70 font-semibold mb-2">Parent gradebook</p>
           <h1 class="font-display text-3xl sm:text-4xl font-semibold text-ink tracking-tight">Settings</h1>
           <p class="mt-2 text-sm text-[#5b6b6a] max-w-xl">
-            Schoology calendars and merge/classify rules live here, separate from the dashboard.
+            The refresh schedule, Schoology calendars, and merge rules live here, separate from the dashboard.
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -94,6 +94,95 @@
     </header>
 
     <main class="grid gap-4">
+      <section class="panel rounded-2xl p-5 sm:p-6">
+        <h2 class="font-display text-lg font-semibold mb-1">Automatic refresh</h2>
+        <p class="text-sm text-[#445554] mb-4">
+          Choose when the gradebook checks Infinite Campus. It runs on the selected days, inside the school year, and skips holidays.
+          Each run starts a few minutes around the time you pick. A save takes effect within about 20 seconds.
+        </p>
+        <div class="rounded-xl bg-base-200/70 px-4 py-3 mb-4 text-sm">
+          <p>{{ schedule_status.today }}</p>
+          <p class="mt-1 text-[#445554]">
+            Next refresh:
+            {% if schedule_status.next_run %}{{ schedule_status.next_run }}{% else %}not scheduled{% endif %}
+          </p>
+          <p class="text-[#445554]">
+            Last refresh:
+            {% if schedule_status.last_run %}
+              {{ schedule_status.last_run }}{% if schedule_status.last_status %} ({{ schedule_status.last_status }}){% endif %}
+            {% else %}
+              none yet
+            {% endif %}
+          </p>
+          {% if schedule_status.last_error %}
+          <p class="mt-2 text-error">{{ schedule_status.last_error }}</p>
+          {% endif %}
+        </div>
+        <label class="flex items-start gap-3 cursor-pointer mb-4">
+          <input id="scheduleEnabled" type="checkbox" class="checkbox checkbox-primary mt-0.5" {% if scheduler.enabled %}checked{% endif %}>
+          <span>
+            <span class="font-medium text-sm text-ink">Refresh automatically</span>
+            <span class="block text-sm text-[#667574]">Turn this off to keep the schedule but stop the timed checks.</span>
+          </span>
+        </label>
+        <div class="grid sm:grid-cols-2 gap-4 mb-4">
+          <div>
+            <p class="font-medium text-sm mb-2">Times</p>
+            <div id="timeList" class="grid gap-2">
+              {% for t in scheduler.times_of_day %}
+              <div class="flex gap-2" data-time-row>
+                <input class="input input-bordered input-sm grow" type="time" value="{{ t }}" data-time>
+                <button class="btn btn-sm btn-ghost" type="button" data-remove-time>Remove</button>
+              </div>
+              {% endfor %}
+            </div>
+            <button class="btn btn-sm btn-ghost mt-2" type="button" id="addTimeBtn">Add time</button>
+          </div>
+          <label class="form-control">
+            <span class="label-text font-medium text-sm">Jitter (minutes)</span>
+            <input id="jitterMinutes" class="input input-bordered input-sm w-32" type="number" min="0" max="180" step="1" value="{{ scheduler.jitter_minutes }}">
+            <span class="label-text-alt text-[#667574] mt-1">How far before or after each time a refresh may start.</span>
+          </label>
+        </div>
+        <fieldset class="mb-4">
+          <legend class="font-medium text-sm mb-2">Weekdays</legend>
+          <div class="flex flex-wrap gap-3">
+            {% for value, label in weekdays %}
+            <label class="flex items-center gap-2 cursor-pointer text-sm">
+              <input type="checkbox" class="checkbox checkbox-primary checkbox-sm" data-weekday="{{ value }}" {% if value in scheduler.active_weekdays %}checked{% endif %}>
+              {{ label }}
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <div class="grid sm:grid-cols-2 gap-4 mb-4">
+          <label class="form-control">
+            <span class="label-text font-medium text-sm">School year starts</span>
+            <input id="schoolYearStart" class="input input-bordered input-sm" type="date" value="{{ scheduler.school_year_start or '' }}">
+          </label>
+          <label class="form-control">
+            <span class="label-text font-medium text-sm">School year ends</span>
+            <input id="schoolYearEnd" class="input input-bordered input-sm" type="date" value="{{ scheduler.school_year_end or '' }}">
+          </label>
+        </div>
+        <div class="mb-4">
+          <p class="font-medium text-sm mb-1">Days off</p>
+          <p class="text-sm text-[#667574] mb-2">A single day, or a break with an end date. The name is optional.</p>
+          <div id="holidayList" class="grid gap-2">
+            {% for holiday in holidays %}
+            <div class="grid sm:grid-cols-[1fr_9rem_9rem_auto] gap-2 items-center" data-holiday-row>
+              <input class="input input-bordered input-sm" type="text" maxlength="80" placeholder="Name" value="{{ holiday.name }}" data-holiday-name>
+              <input class="input input-bordered input-sm" type="date" value="{{ holiday.start }}" aria-label="Start date" data-holiday-start>
+              <input class="input input-bordered input-sm" type="date" value="{{ holiday.end }}" aria-label="End date" data-holiday-end>
+              <button class="btn btn-sm btn-ghost" type="button" data-remove-holiday>Remove</button>
+            </div>
+            {% endfor %}
+          </div>
+          <button class="btn btn-sm btn-ghost mt-2" type="button" id="addHolidayBtn">Add day off</button>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="saveScheduleBtn">Save refresh schedule</button>
+      </section>
+
       <section class="panel rounded-2xl p-5 sm:p-6">
         <h2 class="font-display text-lg font-semibold mb-1">Display</h2>
         <p class="text-sm text-[#445554] mb-4">
@@ -362,6 +451,102 @@
         }
       });
     });
+
+    function timeRow() {
+      const row = document.createElement("div");
+      row.className = "flex gap-2";
+      row.setAttribute("data-time-row", "");
+      row.innerHTML = '<input class="input input-bordered input-sm grow" type="time" data-time><button class="btn btn-sm btn-ghost" type="button" data-remove-time>Remove</button>';
+      bindTimeRow(row);
+      return row;
+    }
+
+    function bindTimeRow(row) {
+      const remove = row.querySelector("[data-remove-time]");
+      if (!remove) return;
+      remove.addEventListener("click", () => {
+        const rows = document.querySelectorAll("[data-time-row]");
+        if (rows.length <= 1) {
+          const input = row.querySelector("[data-time]");
+          if (input) input.value = "";
+          return;
+        }
+        row.remove();
+      });
+    }
+
+    document.querySelectorAll("[data-time-row]").forEach(bindTimeRow);
+    const addTimeBtn = document.getElementById("addTimeBtn");
+    const timeList = document.getElementById("timeList");
+    if (addTimeBtn && timeList) {
+      addTimeBtn.addEventListener("click", () => {
+        const row = timeRow();
+        timeList.appendChild(row);
+        const input = row.querySelector("[data-time]");
+        if (input) input.focus();
+      });
+    }
+
+    function holidayRow() {
+      const row = document.createElement("div");
+      row.className = "grid sm:grid-cols-[1fr_9rem_9rem_auto] gap-2 items-center";
+      row.setAttribute("data-holiday-row", "");
+      row.innerHTML = '<input class="input input-bordered input-sm" type="text" maxlength="80" placeholder="Name" data-holiday-name><input class="input input-bordered input-sm" type="date" aria-label="Start date" data-holiday-start><input class="input input-bordered input-sm" type="date" aria-label="End date" data-holiday-end><button class="btn btn-sm btn-ghost" type="button" data-remove-holiday>Remove</button>';
+      bindHolidayRow(row);
+      return row;
+    }
+
+    function bindHolidayRow(row) {
+      const remove = row.querySelector("[data-remove-holiday]");
+      if (!remove) return;
+      remove.addEventListener("click", () => row.remove());
+    }
+
+    document.querySelectorAll("[data-holiday-row]").forEach(bindHolidayRow);
+    const addHolidayBtn = document.getElementById("addHolidayBtn");
+    const holidayList = document.getElementById("holidayList");
+    if (addHolidayBtn && holidayList) {
+      addHolidayBtn.addEventListener("click", () => holidayList.appendChild(holidayRow()));
+    }
+
+    function collectSchedule() {
+      const times = Array.from(document.querySelectorAll("[data-time]")).map((el) => el.value).filter(Boolean);
+      const weekdays = Array.from(document.querySelectorAll("[data-weekday]:checked")).map((el) => Number(el.getAttribute("data-weekday")));
+      const holidays = Array.from(document.querySelectorAll("[data-holiday-row]")).map((row) => ({
+        name: (row.querySelector("[data-holiday-name]") || {}).value.trim(),
+        start: (row.querySelector("[data-holiday-start]") || {}).value,
+        end: (row.querySelector("[data-holiday-end]") || {}).value,
+      })).filter((row) => row.name || row.start || row.end);
+      return {
+        enabled: !!(document.getElementById("scheduleEnabled") || {}).checked,
+        times_of_day: times,
+        jitter_minutes: Number((document.getElementById("jitterMinutes") || {}).value || 0),
+        active_weekdays: weekdays,
+        school_year_start: (document.getElementById("schoolYearStart") || {}).value || "",
+        school_year_end: (document.getElementById("schoolYearEnd") || {}).value || "",
+        holidays,
+      };
+    }
+
+    const saveScheduleBtn = document.getElementById("saveScheduleBtn");
+    if (saveScheduleBtn) {
+      saveScheduleBtn.addEventListener("click", async () => {
+        if (status) status.textContent = "Saving refresh schedule…";
+        try {
+          const response = await fetch("/api/config/scheduler", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(collectSchedule()),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Could not save the schedule");
+          if (status) status.textContent = "Saved. Reloading…";
+          window.location.reload();
+        } catch (err) {
+          if (status) status.textContent = String(err.message || err);
+        }
+      });
+    }
 
     const saveDisplayBtn = document.getElementById("saveDisplayBtn");
     if (saveDisplayBtn) {

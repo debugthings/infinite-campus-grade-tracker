@@ -126,6 +126,9 @@ Short version:
 ### "Hide patterns" / "Hide Class Agenda" / "Merge differently named assignments" / "Assign calendar to a teacher"
 Use **Settings** (`/settings`): Display toggles (hide Patterns charts, show info/agendas by default), informational titles, and editable multi-rule title aliases. Dashboard multiselect handles mark info, assign teacher/class, merge one IC + one calendar. Overrides persist in `data/meta/item-overrides.json`; display prefs in `config.json` → `ui`.
 
+### "Change when it refreshes" / "Set the scrape schedule"
+Use **Settings** → **Automatic refresh**. That saves times, weekdays, jitter, the school-year range, and days off. Do not ask the parent to edit `config.json` for the schedule. The hosted refresh service picks up a save within about 20 seconds.
+
 ### "Why was capture so fast?" / "Did it really pull everything?"
 Yes if `captureMethod` is `api`. Infinite Campus `listView` returns the full assignment list in one response per child. Check `data/raw/infinite-campus/debug/api-*-listView.json` sizes/counts. Do not claim hundreds of per-assignment API calls.
 

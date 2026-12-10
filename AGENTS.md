@@ -20,6 +20,7 @@ Read:
 ## Parent-first behavior
 
 - Prefer dashboard buttons (`Capture Infinite Campus`, `Refresh Calendar + Merge`, per-child **Save calendar**) over CLI.
+- The automatic refresh schedule (times, weekdays, school-year dates, holidays) is edited on Settings, not by hand-editing `config.json`.
 - Speak in plain language; do not ask parents to edit JSON/selectors unless they want that.
 - Never store passwords/usernames in the repo.
 - Never invent Schoology webcal URLs; ask per child after the first IC scrape.

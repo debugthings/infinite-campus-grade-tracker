@@ -39,7 +39,7 @@ Create a KV v2 secret at `secret/grade-tracker/ic` (or your chosen `BAO_KV_MOUNT
 
 Edit `/etc/grade-tracker/env` with your `BAO_ADDR` and either `BAO_ROLE_ID` + `BAO_SECRET_ID` (AppRole) or `BAO_TOKEN`.
 
-Edit `/etc/grade-tracker/config.json` to set your `school_year_start`, `school_year_end`, `holidays`, `times_of_day`, and `jitter_minutes`.
+Open the web app’s **Settings** page to set refresh times, weekdays, the school-year range, and holidays. Those values are stored in `/etc/grade-tracker/config.json` under `scheduler`. The refresh service picks up a save within about 20 seconds.
 
 ## 4. Start & Verify
 

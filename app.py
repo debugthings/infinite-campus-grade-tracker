@@ -924,6 +924,7 @@ def settings_page():
                 }
             )
     overrides = load_overrides()
+    schedule = _schedule_view(config)
     return render_template(
         "settings.html",
         students=students,
@@ -931,7 +932,67 @@ def settings_page():
         missing_webcal=[item["student"] for item in students if not item.get("hasWebcal")],
         has_students=bool(students),
         ui=get_ui_prefs(config),
+        scheduler=schedule["scheduler"],
+        holidays=schedule["holidays"],
+        schedule_status=schedule["status"],
+        weekdays=[(0, "Mon"), (1, "Tue"), (2, "Wed"), (3, "Thu"), (4, "Fri"), (5, "Sat"), (6, "Sun")],
     )
+
+
+def _format_schedule_time(value: Any, tz: dt.tzinfo) -> str:
+    if not value:
+        return ""
+    try:
+        parsed = dt.datetime.fromisoformat(str(value))
+    except ValueError:
+        return str(value)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=tz)
+    local = parsed.astimezone(tz)
+    hour = local.strftime("%I").lstrip("0") or "12"
+    return f"{local.strftime('%a %b')} {local.day}, {hour}:{local.strftime('%M %p')}"
+
+
+def _plain_schedule_reason(reason: str) -> str:
+    text = str(reason or "").strip()
+    if text == "active":
+        return "Today is a refresh day."
+    if text == "scheduler disabled":
+        return "Automatic refresh is off."
+    if text.startswith("inactive weekday"):
+        return "Today is not one of the selected weekdays."
+    if text.startswith("before school_year_start"):
+        return "Today is before the school year starts."
+    if text.startswith("after school_year_end"):
+        return "Today is after the school year ends."
+    if text.startswith("holiday"):
+        return f"Today is skipped ({text.removeprefix('holiday').strip(' ()') or 'holiday'})."
+    return text or "No refresh is scheduled."
+
+
+def _schedule_view(config: dict[str, Any] | None = None) -> dict[str, Any]:
+    from scheduler import check_active_day, holidays_for_form, load_scheduler_config
+    from storage import get_store
+    from zoneinfo import ZoneInfo
+
+    sched = load_scheduler_config(config)
+    tz = ZoneInfo(str(sched.get("timezone") or "America/Denver"))
+    today = dt.datetime.now(tz).date()
+    active, reason = check_active_day(today, sched)
+    enabled = bool(sched.get("enabled", True))
+    state = get_store().get_scheduler_state()
+    return {
+        "scheduler": sched,
+        "holidays": holidays_for_form(sched),
+        "status": {
+            "today": "Automatic refresh is off." if not enabled else _plain_schedule_reason(reason),
+            "today_active": enabled and active,
+            "next_run": _format_schedule_time(state.get("next_run_at"), tz) if enabled else "",
+            "last_run": _format_schedule_time(state.get("last_run_at"), tz),
+            "last_status": str(state.get("last_status") or ""),
+            "last_error": str(state.get("last_error") or "").strip(),
+        },
+    }
 
 
 def _request_webcal_url() -> str | None:
@@ -1266,6 +1327,28 @@ def overrides_batch():
 @app.get("/api/config/ui")
 def get_ui_config():
     return jsonify({"ok": True, "ui": get_ui_prefs()})
+
+
+@app.get("/api/config/scheduler")
+def get_scheduler_config():
+    schedule = _schedule_view()
+    return jsonify({"ok": True, "scheduler": schedule["scheduler"], "status": schedule["status"]})
+
+
+@app.post("/api/config/scheduler")
+def set_scheduler_config():
+    from scheduler import save_scheduler_config
+
+    payload = request.get_json(silent=True) or {}
+    scheduler_payload = payload.get("scheduler") if isinstance(payload.get("scheduler"), dict) else payload
+    try:
+        saved = save_scheduler_config(scheduler_payload if isinstance(scheduler_payload, dict) else {})
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 400
+    schedule = _schedule_view()
+    return jsonify({"ok": True, "scheduler": saved, "status": schedule["status"]})
 
 
 @app.post("/api/config/ui")
