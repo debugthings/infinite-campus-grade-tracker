@@ -67,6 +67,45 @@
     }
     .progress-panel { display: none; }
     .progress-panel.active { display: block; }
+    /* Tailwind's preflight loads after DaisyUI and clears checkbox fill. */
+    input[type="checkbox"].checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      min-height: 1.25rem;
+      margin: 0;
+      padding: 0;
+      flex-shrink: 0;
+      border-radius: 0.3rem;
+      border: 1.5px solid rgba(28, 42, 42, 0.45) !important;
+      background-color: #ffffff !important;
+      background-image: none !important;
+      box-shadow: none;
+      opacity: 1;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+    input[type="checkbox"].checkbox.checkbox-sm {
+      width: 1.1rem;
+      height: 1.1rem;
+      min-height: 1.1rem;
+    }
+    input[type="checkbox"].checkbox:checked {
+      background-color: #0f6b5c !important;
+      border-color: #0f6b5c !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E") !important;
+      background-size: 0.9rem 0.9rem !important;
+      background-position: center !important;
+      background-repeat: no-repeat !important;
+    }
+    input[type="checkbox"].checkbox.checkbox-sm:checked {
+      background-size: 0.8rem 0.8rem !important;
+    }
+    input[type="checkbox"].checkbox:focus-visible {
+      outline: 2px solid #0f6b5c;
+      outline-offset: 2px;
+    }
   </style>
 </head>
 <body class="font-body">
