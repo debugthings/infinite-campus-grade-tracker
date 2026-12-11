@@ -163,17 +163,65 @@ def _extract_json(text: str) -> dict[str, Any]:
     return json.loads(cleaned)
 
 
-def _compact_item(item: dict[str, Any]) -> dict[str, Any]:
-    return {
+def _compact_item(item: dict[str, Any], *, include_description: bool = False) -> dict[str, Any]:
+    out: dict[str, Any] = {
         "title": item.get("title") or "",
         "course": item.get("course") or "",
+        "teacher": item.get("teacher") or "",
         "status": item.get("status") or "",
         "source": item.get("source") or "",
-        "due": item.get("bestDueDate") or "",
+        "due": item.get("bestDueDate") or item.get("dueDateFromCalendar") or item.get("dueDateFromIC") or "",
         "score": item.get("score") or "",
         "pct": item.get("scorePercent"),
         "change": item.get("scrapeChange") or "",
+        "informational": bool(item.get("informational")),
     }
+    if include_description:
+        desc_parts = [
+            str(item.get("assignmentDescription") or "").strip(),
+            str(item.get("calendarDescription") or "").strip(),
+            str(item.get("notes") or "").strip(),
+        ]
+        desc = "\n".join(p for p in desc_parts if p)
+        if desc:
+            out["description"] = desc[:1200]
+    return out
+
+
+_QA_STOPWORDS = {
+    "what", "whats", "when", "where", "which", "who", "why", "how", "the", "this", "that",
+    "these", "those", "with", "from", "about", "into", "over", "after", "before", "latest",
+    "summary", "summarize", "tell", "show", "give", "find", "week", "today", "tomorrow",
+    "grade", "grades", "class", "classes", "assignment", "assignments", "have", "does",
+    "did", "are", "was", "were", "been", "being", "can", "could", "should", "would",
+}
+
+
+def _find_relevant_items(all_items: list[dict[str, Any]], question: str, *, limit: int = 15) -> list[dict[str, Any]]:
+    import re
+
+    tokens = [
+        t for t in re.findall(r"[a-z0-9]+", question.lower())
+        if len(t) >= 3 and t not in _QA_STOPWORDS
+    ]
+    scored: list[tuple[int, str, dict[str, Any]]] = []
+    for item in all_items:
+        if not isinstance(item, dict):
+            continue
+        haystack = " ".join(
+            str(item.get(k) or "")
+            for k in ("title", "course", "teacher", "calendarDescription", "assignmentDescription", "notes")
+        ).lower()
+        score = sum(2 if t in str(item.get("title") or "").lower() else 1 for t in tokens if t in haystack)
+        # Boost informational/agenda items if the user mentions agenda/notes/summary
+        if "agenda" in question.lower() and (item.get("informational") or "agenda" in haystack):
+            score += 2
+        if score > 0:
+            due = str(item.get("bestDueDate") or item.get("dueDateFromCalendar") or item.get("dueDateFromIC") or "")
+            scored.append((score, due, item))
+
+    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return [_compact_item(item, include_description=True) for _, _, item in scored[:limit]]
 
 
 def _build_student_context(
@@ -369,12 +417,18 @@ def answer_question(question: str, *, student: str | None = None) -> dict[str, A
         if filtered:
             students_data = filtered
 
-    contexts = [_build_student_context(sb, recent_snapshots) for sb in students_data]
+    contexts = []
+    for sb in students_data:
+        ctx = _build_student_context(sb, recent_snapshots)
+        all_items = (sb.get("summary") or {}).get("all") or []
+        ctx["matchingItems"] = _find_relevant_items(all_items, question, limit=15)
+        contexts.append(ctx)
     cfg = get_ai_config()
 
     system_prompt = (
         "You are a helpful parent assistant for Infinite Campus and Schoology grade tracking. "
-        "Answer the parent's question clearly and concisely using ONLY the provided student data. "
+        "Answer the parent's question clearly and concisely using ONLY the provided student data, "
+        "paying special attention to `matchingItems` (which include full assignment/calendar/agenda descriptions). "
         "If the data doesn't contain the answer, say so plainly."
     )
     qa_model = cfg["model_qa"]
