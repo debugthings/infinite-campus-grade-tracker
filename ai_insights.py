@@ -111,6 +111,9 @@ def chat_completion(
     }
     if json_mode:
         body["response_format"] = {"type": "json_object"}
+    # Qwen3 otherwise spends the completion budget on reasoning and returns
+    # truncated or empty content.
+    body["think"] = False
 
     headers = {
         "Content-Type": "application/json",
@@ -141,7 +144,11 @@ def chat_completion(
     choices = payload.get("choices") or []
     if not choices:
         raise LiteLLMError("LiteLLM returned no choices.")
-    content = ((choices[0].get("message") or {}).get("content") or "").strip()
+    message = choices[0].get("message") or {}
+    content = (message.get("content") or "").strip()
+    if not content:
+        # Qwen3 puts the answer in reasoning_content when the visible content is empty.
+        content = (message.get("reasoning_content") or "").strip()
     if not content:
         raise LiteLLMError("LiteLLM returned empty content.")
     return content
