@@ -314,6 +314,7 @@ def generate_insights_for_snapshot(
         '  "informationalSuggestions": [{"title": "...", "reason": "..."}]\n'
         "}\n"
         "CRITICAL DOMAIN RULES:\n"
+        "- Infinite Campus is the ONLY source of grades and scores. Schoology is ONLY a calendar feed of upcoming assignments and class agendas; Schoology NEVER stores grades.\n"
         "- Graded items having due dates in the past is 100% NORMAL (assignments are graded after they are due). "
         "NEVER flag graded items as past-due, overdue, or synchronization issues.\n"
         "- NEVER output generic housekeeping advice like 'Review Schoology calendar', 'Update Infinite Campus', "
@@ -356,6 +357,7 @@ def generate_insights_for_snapshot(
                     '{"matchingSuggestions": [{"icTitle": "...", "calendarTitle": "...", "course": "...", "reason": "..."}], '
                     '"informationalSuggestions": [{"title": "...", "reason": "..."}]}\n'
                     "RULES:\n"
+                    "- Infinite Campus is the ONLY source of grades; Schoology is ONLY a calendar feed of upcoming items/agendas and never stores grades.\n"
                     "- Graded items being due in the past is normal; NEVER mention past-due graded items or sync issues.\n"
                     "- NEVER output generic advice like 'Review calendar' or 'Update Infinite Campus'.\n"
                     "- `matchingSuggestions` must ONLY contain exact `icTitle` from unmergedIC and exact `calendarTitle` from unmergedCalendar that refer to the same assignment.\n"
@@ -441,6 +443,7 @@ def answer_question(question: str, *, student: str | None = None) -> dict[str, A
 
     system_prompt = (
         "You are a helpful parent assistant for Infinite Campus and Schoology grade tracking. "
+        "Note: Infinite Campus is the ONLY source of grades/scores; Schoology is ONLY a calendar feed of upcoming assignments and agendas. "
         "Answer the parent's question clearly and concisely using ONLY the provided student data, "
         "paying special attention to `matchingItems` (which include full assignment/calendar/agenda descriptions). "
         "If the data doesn't contain the answer, say so plainly."
