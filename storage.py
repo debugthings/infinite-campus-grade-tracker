@@ -93,9 +93,20 @@ class TrackerStore:
                     updated_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS ai_insights (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    run_id INTEGER REFERENCES runs(id) ON DELETE SET NULL,
+                    student_slug TEXT NOT NULL,
+                    model TEXT DEFAULT '',
+                    generated_at TEXT NOT NULL,
+                    insights_json TEXT NOT NULL,
+                    error TEXT DEFAULT ''
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_runs_started_at ON runs(started_at DESC);
                 CREATE INDEX IF NOT EXISTS idx_snapshots_captured_at ON snapshots(captured_at DESC);
                 CREATE INDEX IF NOT EXISTS idx_assignments_student ON assignments(student_slug);
+                CREATE INDEX IF NOT EXISTS idx_ai_insights_student ON ai_insights(student_slug, id DESC);
                 """
             )
 
@@ -244,6 +255,69 @@ class TrackerStore:
             if not row:
                 return None
             return json.loads(row["payload_json"])
+
+    def get_recent_snapshots(self, limit: int = 5) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT payload_json FROM snapshots ORDER BY id DESC LIMIT ?",
+                (max(1, min(int(limit), 20)),),
+            ).fetchall()
+            return [json.loads(r["payload_json"]) for r in rows]
+
+    def save_ai_insight(
+        self,
+        *,
+        student_slug: str,
+        model: str,
+        insights: dict[str, Any],
+        run_id: int | None = None,
+        error: str = "",
+    ) -> int:
+        now = dt.datetime.now().astimezone().isoformat()
+        with self._connect() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO ai_insights (run_id, student_slug, model, generated_at, insights_json, error)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    run_id,
+                    student_slug,
+                    model,
+                    now,
+                    json.dumps(insights, ensure_ascii=True),
+                    error,
+                ),
+            )
+            return int(cursor.lastrowid)
+
+    def get_latest_ai_insights(self) -> dict[str, dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT a.student_slug, a.model, a.generated_at, a.insights_json, a.error
+                FROM ai_insights a
+                INNER JOIN (
+                    SELECT student_slug, MAX(id) AS max_id
+                    FROM ai_insights
+                    GROUP BY student_slug
+                ) latest ON a.id = latest.max_id
+                """
+            ).fetchall()
+            result: dict[str, dict[str, Any]] = {}
+            for row in rows:
+                try:
+                    parsed = json.loads(row["insights_json"] or "{}")
+                except Exception:
+                    parsed = {}
+                result[row["student_slug"]] = {
+                    "studentSlug": row["student_slug"],
+                    "model": row["model"],
+                    "generatedAt": row["generated_at"],
+                    "insights": parsed,
+                    "error": row["error"] or "",
+                }
+            return result
 
     def list_runs(self, limit: int = 25) -> list[dict[str, Any]]:
         with self._connect() as conn:
