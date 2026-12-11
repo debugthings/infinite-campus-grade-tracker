@@ -2834,6 +2834,14 @@ def run_pipeline(webcal_url: str | None = None, *, run_id: int | None = None) ->
     except Exception as exc:
         print(f"[storage] Warning: failed to persist snapshot to SQLite: {exc}", flush=True)
 
+    try:
+        import ai_insights
+
+        if ai_insights.is_configured():
+            ai_insights.generate_insights_for_snapshot(payload, run_id=run_id)
+    except Exception as exc:
+        print(f"[ai] Warning: failed to generate AI insights: {exc}", flush=True)
+
     total_all = sum(len(item["summary"].get("all", [])) for item in student_results)
     total_upcoming = sum(len(item["summary"].get("upcoming", [])) for item in student_results)
     total_missing = sum(len(item["summary"].get("missing", [])) for item in student_results)

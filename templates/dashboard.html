@@ -960,6 +960,32 @@
         </section>
       </div>
       {% endfor %}
+
+      <section id="aiInsightsSection" class="hidden rounded-2xl border border-[#d6deda] bg-white/95 p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-semibold text-[#172524]">AI Insights</h2>
+            <p id="aiInsightsMeta" class="text-xs text-[#667574]">Powered by local LiteLLM — cached after each refresh.</p>
+          </div>
+          <button id="aiRegenerateBtn" type="button" class="btn btn-sm btn-outline border-[#cbd5d1] text-[#172524]">
+            Regenerate Insights
+          </button>
+        </div>
+
+        <div id="aiInsightsBody" class="grid gap-4"></div>
+
+        <div class="mt-5 pt-4 border-t border-[#e5ebe8]">
+          <label for="aiQuestionInput" class="block text-sm font-medium text-[#172524] mb-2">Ask about grades</label>
+          <div class="flex flex-wrap gap-2">
+            <input id="aiQuestionInput" type="text" placeholder="e.g., What should we focus on tonight? Why did Math change?"
+              class="input input-sm input-bordered flex-1 min-w-[240px] bg-white" />
+            <button id="aiAskBtn" type="button" class="btn btn-sm bg-[#0f6b5c] text-white border-0 hover:bg-[#0c574b]">
+              Ask
+            </button>
+          </div>
+          <div id="aiAnswerBox" class="hidden mt-3 rounded-xl bg-[#f4f7f6] p-3 text-sm text-[#172524] whitespace-pre-wrap"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -2048,6 +2074,99 @@
     if (firstPanel) {
       refreshPatterns(firstPanel.id.replace(/^panel-/, ""));
     }
+
+    async function loadAiInsights() {
+      const section = document.getElementById("aiInsightsSection");
+      const body = document.getElementById("aiInsightsBody");
+      const meta = document.getElementById("aiInsightsMeta");
+      if (!section || !body) return;
+      try {
+        const res = await fetch("/api/ai/insights");
+        const data = await res.json();
+        const entries = Object.values(data.insights || {});
+        if (!data.configured && entries.length === 0) {
+          section.classList.add("hidden");
+          return;
+        }
+        section.classList.remove("hidden");
+        if (entries.length === 0) {
+          body.innerHTML = '<p class="text-sm text-[#667574]">No cached insights yet. Click Regenerate Insights or run a refresh.</p>';
+          return;
+        }
+        const first = entries[0];
+        if (meta && first.model) {
+          meta.textContent = `Model: ${first.model} • Updated: ${(first.generatedAt || "").replace("T", " ").slice(0, 16)}`;
+        }
+        body.innerHTML = entries.map((entry) => {
+          const ins = entry.insights || {};
+          const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+          if (entry.error) {
+            return `<div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>${esc(ins.student || entry.studentSlug)}</strong>: ${esc(entry.error)}</div>`;
+          }
+          const digestHtml = (ins.digest || []).map((b) => `<li>${esc(b)}</li>`).join("");
+          const actionHtml = (ins.actionPlan || []).map((a) => `<li><span class="font-medium">[${esc(a.priority)}]</span> ${esc(a.title)} (${esc(a.course)}${a.dueDate ? `, due ${esc(a.dueDate)}` : ""}) — ${esc(a.reason)}</li>`).join("");
+          const alertHtml = (ins.trendAlerts || []).map((t) => `<li><span class="font-medium">[${esc(t.severity)}]</span> ${esc(t.course)}: ${esc(t.message)}</li>`).join("");
+          const matchHtml = (ins.matchingSuggestions || []).map((m) => `<li><code>${esc(m.icTitle)}</code> ↔ <code>${esc(m.calendarTitle)}</code> (${esc(m.course)}) — ${esc(m.reason)}</li>`).join("");
+          const infoHtml = (ins.informationalSuggestions || []).map((i) => `<li><code>${esc(i.title)}</code> — ${esc(i.reason)}</li>`).join("");
+          return `
+            <div class="rounded-xl border border-[#e5ebe8] bg-[#fafcfb] p-4 grid gap-3">
+              <h3 class="font-semibold text-[#172524]">${esc(ins.student || entry.studentSlug)}</h3>
+              ${digestHtml ? `<div><div class="text-xs font-semibold uppercase tracking-wide text-[#0f6b5c] mb-1">Daily Digest</div><ul class="list-disc pl-5 text-sm space-y-1">${digestHtml}</ul></div>` : ""}
+              ${actionHtml ? `<div><div class="text-xs font-semibold uppercase tracking-wide text-[#c45c26] mb-1">Action Plan</div><ul class="list-disc pl-5 text-sm space-y-1">${actionHtml}</ul></div>` : ""}
+              ${alertHtml ? `<div><div class="text-xs font-semibold uppercase tracking-wide text-[#2f7f9e] mb-1">Trend Alerts</div><ul class="list-disc pl-5 text-sm space-y-1">${alertHtml}</ul></div>` : ""}
+              ${matchHtml || infoHtml ? `<div><div class="text-xs font-semibold uppercase tracking-wide text-[#64748b] mb-1">Smart Cleanup Suggestions</div><ul class="list-disc pl-5 text-sm space-y-1">${matchHtml}${infoHtml}</ul></div>` : ""}
+            </div>`;
+        }).join("");
+      } catch (err) {
+        console.warn("AI insights load failed:", err);
+      }
+    }
+
+    const aiRegenBtn = document.getElementById("aiRegenerateBtn");
+    if (aiRegenBtn) {
+      aiRegenBtn.addEventListener("click", async () => {
+        aiRegenBtn.disabled = true;
+        aiRegenBtn.textContent = "Generating…";
+        try {
+          await fetch("/api/ai/generate", { method: "POST" });
+          await loadAiInsights();
+        } finally {
+          aiRegenBtn.disabled = false;
+          aiRegenBtn.textContent = "Regenerate Insights";
+        }
+      });
+    }
+
+    const aiAskBtn = document.getElementById("aiAskBtn");
+    const aiQuestionInput = document.getElementById("aiQuestionInput");
+    const aiAnswerBox = document.getElementById("aiAnswerBox");
+    async function submitAiQuestion() {
+      const q = (aiQuestionInput?.value || "").trim();
+      if (!q || !aiAnswerBox) return;
+      aiAskBtn.disabled = true;
+      aiAnswerBox.classList.remove("hidden");
+      aiAnswerBox.textContent = "Thinking…";
+      try {
+        const res = await fetch("/api/ai/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: q }),
+        });
+        const data = await res.json();
+        aiAnswerBox.textContent = data.ok ? data.answer : (data.error || "Request failed.");
+      } catch (err) {
+        aiAnswerBox.textContent = `Error: ${err}`;
+      } finally {
+        aiAskBtn.disabled = false;
+      }
+    }
+    if (aiAskBtn) aiAskBtn.addEventListener("click", submitAiQuestion);
+    if (aiQuestionInput) {
+      aiQuestionInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") submitAiQuestion();
+      });
+    }
+    loadAiInsights();
   </script>
 </body>
 </html>

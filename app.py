@@ -1507,6 +1507,64 @@ def api_scheduler_status():
     )
 
 
+@app.get("/api/ai/status")
+def api_ai_status():
+    import ai_insights
+    from storage import get_store
+
+    cfg = ai_insights.get_ai_config()
+    cached = get_store().get_latest_ai_insights()
+    return jsonify(
+        {
+            "configured": ai_insights.is_configured(),
+            "model": cfg.get("model", ""),
+            "cachedStudents": list(cached.keys()),
+        }
+    )
+
+
+@app.get("/api/ai/insights")
+def api_ai_insights():
+    import ai_insights
+    from storage import get_store
+
+    return jsonify(
+        {
+            "configured": ai_insights.is_configured(),
+            "insights": get_store().get_latest_ai_insights(),
+        }
+    )
+
+
+@app.post("/api/ai/generate")
+def api_ai_generate():
+    import ai_insights
+
+    if not ai_insights.is_configured():
+        return jsonify({"error": "LiteLLM is not configured (set LITELLM_BASE_URL and LITELLM_MODEL)."}), 400
+    try:
+        results = ai_insights.generate_insights_for_snapshot()
+        return jsonify({"ok": True, "results": results})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+
+@app.post("/api/ai/ask")
+def api_ai_ask():
+    import ai_insights
+
+    payload = request.get_json(silent=True) or {}
+    question = str(payload.get("question") or "").strip()
+    student = str(payload.get("student") or "").strip() or None
+    if not question:
+        return jsonify({"error": "Provide a question."}), 400
+    try:
+        result = ai_insights.answer_question(question, student=student)
+        return jsonify({"ok": True, **result})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+
 def main() -> None:
     import os
     from trackerlib import is_hosted_mode
