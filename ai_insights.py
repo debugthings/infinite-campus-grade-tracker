@@ -313,7 +313,16 @@ def generate_insights_for_snapshot(
         '  "matchingSuggestions": [{"icTitle": "...", "calendarTitle": "...", "course": "...", "reason": "..."}],\n'
         '  "informationalSuggestions": [{"title": "...", "reason": "..."}]\n'
         "}\n"
-        "Rules: Be factual, never invent assignments or grades not in the input, keep each list concise (max 5 items)."
+        "CRITICAL DOMAIN RULES:\n"
+        "- Graded items having due dates in the past is 100% NORMAL (assignments are graded after they are due). "
+        "NEVER flag graded items as past-due, overdue, or synchronization issues.\n"
+        "- NEVER output generic housekeeping advice like 'Review Schoology calendar', 'Update Infinite Campus', "
+        "'Verify course assignments', or 'Check calendar for upcoming events'.\n"
+        "- Only include concrete, specific assignments/courses from the input. If a list has nothing specific to report, return [].\n"
+        "- In `actionPlan`, only include ungraded missing work or upcoming work that actually needs student action.\n"
+        "- In `matchingSuggestions`, only list exact `icTitle` and `calendarTitle` pairs from `unmergedIC` and `unmergedCalendar` that look like the same assignment.\n"
+        "- In `informationalSuggestions`, only list exact titles of non-graded informational/agenda rows (e.g., 'Class Agenda').\n"
+        "- Keep each list concise (max 5 items)."
     )
 
     insights_model = cfg["model_insights"]
@@ -346,7 +355,12 @@ def generate_insights_for_snapshot(
                     "return ONLY valid JSON:\n"
                     '{"matchingSuggestions": [{"icTitle": "...", "calendarTitle": "...", "course": "...", "reason": "..."}], '
                     '"informationalSuggestions": [{"title": "...", "reason": "..."}]}\n'
-                    "Only suggest high-confidence matches or non-graded informational/agenda rows (max 5 each)."
+                    "RULES:\n"
+                    "- Graded items being due in the past is normal; NEVER mention past-due graded items or sync issues.\n"
+                    "- NEVER output generic advice like 'Review calendar' or 'Update Infinite Campus'.\n"
+                    "- `matchingSuggestions` must ONLY contain exact `icTitle` from unmergedIC and exact `calendarTitle` from unmergedCalendar that refer to the same assignment.\n"
+                    "- `informationalSuggestions` must ONLY contain exact titles of non-graded informational/agenda rows.\n"
+                    "- If there are no concrete matches or informational rows, return empty arrays []."
                 )
                 match_raw = chat_completion(
                     [
